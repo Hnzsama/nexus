@@ -3,22 +3,38 @@
  * Admin Backoffice Dashboard (DaisyUI 5 + Lucide Icons)
  *
  * @var \Core\View\ViewEngine $this
+ * @var string $activeSection
  * @var \Core\Database\Collection|\App\Models\Cinema[] $cinemas
  * @var array<int, array<string, mixed>> $studios
  * @var \Core\Database\Collection|\App\Models\Movie[] $movies
  * @var array<int, array<string, mixed>> $showtimes
  * @var array<int, array<string, mixed>> $orders
  * @var float $totalRevenue
+ * @var int $paidCount
+ * @var int $unpaidCount
+ * @var int $ticketsCount
+ * @var int $checkedInCount
+ * @var array<int, array<string, mixed>> $topMovies
  */
 
-$this->layout('layouts/main');
-$this->block('title', 'Admin Backoffice');
+$activeSection = $activeSection ?? 'overview';
+$sectionTitles = [
+    'overview'  => 'Dashboard Overview',
+    'orders'    => 'Transaksi & Order',
+    'movies'    => 'Kelola Film',
+    'showtimes' => 'Kelola Jadwal',
+    'cinemas'   => 'Kelola Bioskop',
+];
+
+$this->layout('layouts/admin');
+$this->block('title', $sectionTitles[$activeSection] ?? 'Admin Backoffice');
 
 $adminConfig = [
-    'apiCinemas'   => route('api.admin.cinemas.index'),
-    'apiMovies'    => route('api.admin.movies.index'),
-    'apiShowtimes' => route('api.admin.showtimes.index'),
-    'apiOrders'    => route('api.admin.orders.index'),
+    'apiCinemas'      => route('api.admin.cinemas.index'),
+    'apiMovies'       => route('api.admin.movies.index'),
+    'apiUploadPoster' => route('api.admin.movies.upload_poster'),
+    'apiShowtimes'    => route('api.admin.showtimes.index'),
+    'apiOrders'       => route('api.admin.orders.index'),
     'cinemas'      => $cinemas,
     'studios'      => $studios,
     'movies'       => $movies,
@@ -31,91 +47,273 @@ $adminConfig = [
 <div
     id="admin-dashboard-root"
     data-admin-config="<?= htmlspecialchars((string) json_encode($adminConfig, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) ?>"
-    class="space-y-4"
+    class="space-y-5"
 >
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-base-content/10">
-        <div>
-            <div class="flex items-center gap-2">
-                <span class="badge badge-warning badge-xs font-mono font-bold">ADMIN BACKOFFICE</span>
-                <span class="text-[11px] font-mono text-base-content/60">Manajemen Master &amp; Transaksi</span>
+    <!-- Command Header Card -->
+    <div class="card bg-[#111827]/90 border border-base-content/10 shadow-xl">
+        <div class="card-body p-4 sm:p-5 flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shrink-0">
+                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">
+                        <?= htmlspecialchars($sectionTitles[$activeSection] ?? 'Nexus Cinema Command') ?>
+                    </h1>
+                    <p class="text-xs text-base-content/60">
+                        Operasional real-time bioskop, katalog film, jadwal tayang, &amp; audit transaksi Midtrans.
+                    </p>
+                </div>
             </div>
-            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">
-                Panel Kontrol Nexus Cinema
-            </h1>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            <button type="button" id="btn-admin-refresh" class="btn btn-outline btn-sm gap-1.5">
-                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                <span>Muat Ulang Data</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- KPI Stats -->
-    <div class="stats stats-vertical sm:stats-horizontal shadow-lg bg-base-200/70 border border-base-content/10 w-full">
-        <div class="stat py-3 px-4">
-            <div class="stat-figure text-success"><i data-lucide="wallet" class="w-5 h-5"></i></div>
-            <div class="stat-title text-[11px] font-mono">PENDAPATAN (PAID)</div>
-            <div class="stat-value text-xl font-mono text-success" id="admin-stat-revenue">
-                Rp <?= number_format($totalRevenue, 0, ',', '.') ?>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="<?= route('admin.movies') ?>" class="btn btn-primary btn-xs sm:btn-sm gap-1.5">
+                    <i data-lucide="clapperboard" class="w-3.5 h-3.5"></i> Film
+                </a>
+                <a href="<?= route('admin.showtimes') ?>" class="btn btn-secondary btn-soft btn-xs sm:btn-sm gap-1.5">
+                    <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> Jadwal
+                </a>
+                <button type="button" id="btn-admin-refresh" class="btn btn-outline btn-xs sm:btn-sm gap-1.5">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span>Refresh</span>
+                </button>
             </div>
-            <div class="stat-desc text-base-content/60" id="admin-stat-orders"><?= count($orders) ?> transaksi tercatat</div>
-        </div>
-
-        <div class="stat py-3 px-4">
-            <div class="stat-figure text-primary"><i data-lucide="film" class="w-5 h-5"></i></div>
-            <div class="stat-title text-[11px] font-mono">KATALOG FILM</div>
-            <div class="stat-value text-xl font-mono text-primary" id="admin-stat-movies"><?= count($movies) ?></div>
-            <div class="stat-desc text-base-content/60">Judul film terdaftar</div>
-        </div>
-
-        <div class="stat py-3 px-4">
-            <div class="stat-figure text-accent"><i data-lucide="building-2" class="w-5 h-5"></i></div>
-            <div class="stat-title text-[11px] font-mono">BIOSKOP &amp; STUDIO</div>
-            <div class="stat-value text-xl font-mono text-accent" id="admin-stat-cinemas"><?= count($cinemas) ?></div>
-            <div class="stat-desc text-base-content/60"><?= count($studios) ?> studio aktif</div>
-        </div>
-
-        <div class="stat py-3 px-4">
-            <div class="stat-figure text-secondary"><i data-lucide="calendar-clock" class="w-5 h-5"></i></div>
-            <div class="stat-title text-[11px] font-mono">JADWAL TAYANG</div>
-            <div class="stat-value text-xl font-mono text-secondary" id="admin-stat-showtimes"><?= count($showtimes) ?></div>
-            <div class="stat-desc text-base-content/60">Slot tayang aktif</div>
         </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <div role="tablist" class="tabs tabs-box bg-base-200/80 border border-base-content/10 p-1 overflow-x-auto" id="admin-tabs">
-        <button type="button" role="tab" data-admin-tab="orders" class="tab tab-sm font-semibold tab-active bg-primary text-primary-content gap-1.5">
-            <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Laporan Transaksi
-        </button>
-        <button type="button" role="tab" data-admin-tab="movies" class="tab tab-sm font-semibold gap-1.5">
-            <i data-lucide="clapperboard" class="w-3.5 h-3.5"></i> Kelola Film
-        </button>
-        <button type="button" role="tab" data-admin-tab="showtimes" class="tab tab-sm font-semibold gap-1.5">
-            <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> Kelola Jadwal
-        </button>
-        <button type="button" role="tab" data-admin-tab="cinemas" class="tab tab-sm font-semibold gap-1.5">
-            <i data-lucide="building-2" class="w-3.5 h-3.5"></i> Kelola Bioskop
-        </button>
-    </div>
+    <?php if ($activeSection === 'overview'): ?>
+        <?php
+            $totalOrdersAll = max(1, (int) $paidCount + (int) $unpaidCount + (int) ($expiredCount ?? 0));
+            $paidPct = (int) round(((int) $paidCount / $totalOrdersAll) * 100);
+            $unpaidPct = (int) round(((int) $unpaidCount / $totalOrdersAll) * 100);
+            $checkinPct = $ticketsCount > 0 ? (int) round(((int) $checkedInCount / (int) $ticketsCount) * 100) : 0;
+            $maxMovieRev = !empty($topMovies) ? max(1.0, (float) $topMovies[0]['revenue']) : 1.0;
+        ?>
+
+        <!-- 5-Column KPI Stats Row -->
+        <div class="stats stats-vertical lg:stats-horizontal shadow-xl bg-[#111827]/80 border border-base-content/10 w-full">
+            <div class="stat py-3.5 px-4">
+                <div class="stat-figure text-success"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+                <div class="stat-title text-[11px] font-mono">PENDAPATAN (PAID)</div>
+                <div class="stat-value text-xl font-mono text-success" id="admin-stat-revenue">
+                    Rp <?= number_format($totalRevenue, 0, ',', '.') ?>
+                </div>
+                <div class="stat-desc text-success/80 font-mono text-[11px]" id="admin-stat-orders"><?= (int) $paidCount ?> transaksi sukses</div>
+            </div>
+
+            <div class="stat py-3.5 px-4">
+                <div class="stat-figure text-warning"><i data-lucide="clock" class="w-5 h-5"></i></div>
+                <div class="stat-title text-[11px] font-mono">MENUNGGU BAYAR</div>
+                <div class="stat-value text-xl font-mono text-warning"><?= (int) $unpaidCount ?></div>
+                <div class="stat-desc text-base-content/60 font-mono text-[11px]"><?= (int) ($expiredCount ?? 0) ?> expired/batal</div>
+            </div>
+
+            <div class="stat py-3.5 px-4">
+                <div class="stat-figure text-info"><i data-lucide="ticket" class="w-5 h-5"></i></div>
+                <div class="stat-title text-[11px] font-mono">E-TIKET TERBIT</div>
+                <div class="stat-value text-xl font-mono text-info"><?= (int) $ticketsCount ?></div>
+                <div class="stat-desc text-base-content/60 font-mono text-[11px]"><?= (int) $checkedInCount ?> sudah check-in</div>
+            </div>
+
+            <div class="stat py-3.5 px-4">
+                <div class="stat-figure text-primary"><i data-lucide="film" class="w-5 h-5"></i></div>
+                <div class="stat-title text-[11px] font-mono">KATALOG FILM</div>
+                <div class="stat-value text-xl font-mono text-primary" id="admin-stat-movies"><?= count($movies) ?></div>
+                <div class="stat-desc text-base-content/60 font-mono text-[11px]" id="admin-stat-showtimes"><?= count($showtimes) ?> jadwal tayang</div>
+            </div>
+
+            <div class="stat py-3.5 px-4">
+                <div class="stat-figure text-accent"><i data-lucide="building-2" class="w-5 h-5"></i></div>
+                <div class="stat-title text-[11px] font-mono">BIOSKOP &amp; STUDIO</div>
+                <div class="stat-value text-xl font-mono text-accent" id="admin-stat-cinemas"><?= count($cinemas) ?></div>
+                <div class="stat-desc text-base-content/60 font-mono text-[11px]"><?= count($studios) ?> studio aktif</div>
+            </div>
+        </div>
+
+        <!-- Analytics Row: Cinema Performance + Radial Status Rings -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+                <div class="card-body p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-bold text-sm flex items-center gap-2">
+                                <i data-lucide="building-2" class="w-4 h-4 text-accent"></i>
+                                <span>Performa Bioskop &amp; Penjualan Kursi</span>
+                            </h2>
+                            <p class="text-[11px] text-base-content/50">Akumulasi kursi terjual dan omzet per cabang bioskop</p>
+                        </div>
+                        <a href="<?= route('admin.cinemas') ?>" class="btn btn-ghost btn-xs font-mono">Kelola &rarr;</a>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm w-full">
+                            <thead>
+                                <tr class="text-[10px] font-mono uppercase text-base-content/50 border-b border-base-content/10">
+                                    <th>Kode</th>
+                                    <th>Cabang Bioskop</th>
+                                    <th class="text-center">Studio</th>
+                                    <th class="text-right">Kursi Terjual</th>
+                                    <th class="text-right">Pendapatan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach (($cinemaStats ?? []) as $cs): ?>
+                                    <tr class="border-b border-base-content/5">
+                                        <td><span class="badge badge-primary badge-soft badge-xs font-mono"><?= htmlspecialchars((string) $cs['code']) ?></span></td>
+                                        <td>
+                                            <div class="font-semibold text-xs"><?= htmlspecialchars((string) $cs['name']) ?></div>
+                                            <div class="text-[10px] text-base-content/50"><?= htmlspecialchars((string) $cs['city']) ?></div>
+                                        </td>
+                                        <td class="text-center font-mono text-xs"><?= (int) $cs['studio_count'] ?></td>
+                                        <td class="text-right font-mono text-xs font-bold text-info"><?= (int) $cs['seats_sold'] ?></td>
+                                        <td class="text-right font-mono text-xs font-bold text-success">Rp <?= number_format((float) $cs['revenue'], 0, ',', '.') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Radial Status Rings -->
+            <div class="lg:col-span-5 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+                <div class="card-body p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-bold text-sm flex items-center gap-2">
+                                <i data-lucide="activity" class="w-4 h-4 text-primary"></i>
+                                <span>Kesehatan Transaksi &amp; Gate</span>
+                            </h2>
+                            <p class="text-[11px] text-base-content/50">Rasio konversi pembayaran &amp; check-in kiosk</p>
+                        </div>
+                        <span class="badge badge-success badge-soft badge-xs font-mono">Real-Time</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 text-center py-2">
+                        <div class="flex flex-col items-center gap-2">
+                            <div class="radial-progress text-success font-mono text-xs font-bold" style="--value:<?= $paidPct ?>; --size:4.5rem; --thickness:5px;" role="progressbar"><?= $paidPct ?>%</div>
+                            <div class="text-[11px] font-semibold">Order PAID</div>
+                            <div class="text-[10px] font-mono text-base-content/50"><?= (int) $paidCount ?> order</div>
+                        </div>
+                        <div class="flex flex-col items-center gap-2">
+                            <div class="radial-progress text-warning font-mono text-xs font-bold" style="--value:<?= $unpaidPct ?>; --size:4.5rem; --thickness:5px;" role="progressbar"><?= $unpaidPct ?>%</div>
+                            <div class="text-[11px] font-semibold">Pending</div>
+                            <div class="text-[10px] font-mono text-base-content/50"><?= (int) $unpaidCount ?> order</div>
+                        </div>
+                        <div class="flex flex-col items-center gap-2">
+                            <div class="radial-progress text-info font-mono text-xs font-bold" style="--value:<?= $checkinPct ?>; --size:4.5rem; --thickness:5px;" role="progressbar"><?= $checkinPct ?>%</div>
+                            <div class="text-[11px] font-semibold">Check-In</div>
+                            <div class="text-[10px] font-mono text-base-content/50"><?= (int) $checkedInCount ?>/<?= (int) $ticketsCount ?> tiket</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Row: Top Movies + Recent Orders -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-5 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+                <div class="card-body p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="font-bold text-sm flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-success"></i>
+                            <span>Top Film Terlaris</span>
+                        </h2>
+                        <a href="<?= route('admin.movies') ?>" class="btn btn-ghost btn-xs font-mono">Film &rarr;</a>
+                    </div>
+                    <?php if (empty($topMovies)): ?>
+                        <p class="text-xs text-base-content/60">Belum ada transaksi PAID.</p>
+                    <?php else: ?>
+                        <div class="space-y-3">
+                            <?php foreach ($topMovies as $tm): ?>
+                                <?php $barPct = (int) round(((float) $tm['revenue'] / $maxMovieRev) * 100); ?>
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-xs">
+                                        <span class="font-semibold truncate max-w-[190px]"><?= htmlspecialchars((string) $tm['title']) ?></span>
+                                        <span class="font-mono font-bold text-success">Rp <?= number_format((float) $tm['revenue'], 0, ',', '.') ?></span>
+                                    </div>
+                                    <progress class="progress progress-primary w-full h-1.5" value="<?= $barPct ?>" max="100"></progress>
+                                    <div class="text-[10px] font-mono text-base-content/50"><?= (int) $tm['seats_sold'] ?> kursi terjual &bull; <?= (int) $tm['paid_orders'] ?> order</div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+                <div class="card-body p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h2 class="font-bold text-sm flex items-center gap-2">
+                            <i data-lucide="receipt" class="w-4 h-4 text-primary"></i>
+                            <span>Transaksi Terbaru</span>
+                        </h2>
+                        <a href="<?= route('admin.orders') ?>" class="btn btn-ghost btn-xs font-mono">Semua Order &rarr;</a>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm table-zebra w-full">
+                            <thead>
+                                <tr class="text-[10px] font-mono uppercase text-base-content/50">
+                                    <th>Order</th>
+                                    <th>Customer</th>
+                                    <th>Film</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach (array_slice($orders, 0, 6) as $ro): ?>
+                                    <?php
+                                        $st = strtoupper((string) ($ro['status'] ?? 'UNPAID'));
+                                        $badge = match ($st) {
+                                            'PAID' => 'badge-success',
+                                            'UNPAID' => 'badge-warning',
+                                            default => 'badge-error',
+                                        };
+                                    ?>
+                                    <tr>
+                                        <td class="font-mono text-xs font-bold">
+                                            <a href="<?= route('cinema.order.detail', ['orderNumber' => $ro['order_number']]) ?>" class="hover:text-primary">
+                                                <?= htmlspecialchars((string) $ro['order_number']) ?>
+                                            </a>
+                                        </td>
+                                        <td class="text-xs max-w-[110px] truncate"><?= htmlspecialchars((string) ($ro['user_name'] ?? '-')) ?></td>
+                                        <td class="text-xs max-w-[150px] truncate"><?= htmlspecialchars((string) $ro['movie_title']) ?></td>
+                                        <td class="font-mono text-xs">Rp <?= number_format((float) $ro['total_amount'], 0, ',', '.') ?></td>
+                                        <td><span class="badge <?= $badge ?> badge-xs font-mono font-bold"><?= htmlspecialchars($st) ?></span></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <!-- TAB 1: ORDERS & TRANSACTIONS -->
-    <section data-admin-panel="orders" class="card bg-base-200/70 border border-base-content/10 shadow-xl">
-        <div class="card-body p-3.5 sm:p-4 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <section data-admin-panel="orders" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'orders' ? '' : 'hidden' ?>">
+        <div class="card-body p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
                     <i data-lucide="receipt" class="w-4 h-4 text-primary"></i>
                     <span>Monitoring Transaksi &amp; Order</span>
                 </h2>
-                <div class="flex items-center gap-2">
-                    <select id="admin-order-status-filter" class="select select-sm bg-base-300/80 w-40">
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="input input-bordered input-sm bg-base-300/70 flex items-center gap-1.5 w-full sm:w-56">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-base-content/50"></i>
+                        <input type="text" id="admin-orders-search" class="grow text-xs" placeholder="Cari order, nama, film..." />
+                    </label>
+                    <select id="admin-order-status-filter" class="select select-bordered select-sm bg-base-300/70 w-36 text-xs">
                         <option value="">Semua Status</option>
                         <option value="PAID">PAID</option>
                         <option value="UNPAID">UNPAID</option>
                         <option value="EXPIRED">EXPIRED</option>
                         <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                    <select id="admin-orders-perpage" class="select select-bordered select-sm bg-base-300/70 w-20 text-xs font-mono">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
                     </select>
                 </div>
             </div>
@@ -123,7 +321,7 @@ $adminConfig = [
             <div class="overflow-x-auto rounded-xl border border-base-content/10">
                 <table class="table table-zebra table-sm w-full">
                     <thead>
-                        <tr>
+                        <tr class="text-[11px] font-mono uppercase text-base-content/60">
                             <th>Order</th>
                             <th>Customer</th>
                             <th>Film &amp; Studio</th>
@@ -133,68 +331,52 @@ $adminConfig = [
                             <th class="text-right">Detail</th>
                         </tr>
                     </thead>
-                    <tbody id="admin-orders-tbody">
-                        <?php if (empty($orders)): ?>
-                            <tr><td colspan="7" class="text-center text-xs text-base-content/50 py-6">Belum ada transaksi tercatat.</td></tr>
-                        <?php else: ?>
-                            <?php foreach ($orders as $o): ?>
-                                <?php
-                                    $st = strtoupper((string) $o['status']);
-                                    $stBadge = match ($st) {
-                                        'PAID' => 'badge-success',
-                                        'UNPAID' => 'badge-warning',
-                                        default => 'badge-error',
-                                    };
-                                ?>
-                                <tr>
-                                    <td class="font-mono text-xs font-bold"><?= htmlspecialchars((string) $o['order_number']) ?></td>
-                                    <td>
-                                        <div class="font-semibold text-xs"><?= htmlspecialchars((string) $o['user_name']) ?></div>
-                                        <div class="text-[11px] text-base-content/60 font-mono"><?= htmlspecialchars((string) $o['user_email']) ?></div>
-                                    </td>
-                                    <td>
-                                        <div class="font-semibold text-xs"><?= htmlspecialchars((string) $o['movie_title']) ?></div>
-                                        <div class="text-[11px] text-base-content/60"><?= htmlspecialchars((string) $o['cinema_name']) ?> &bull; <?= htmlspecialchars((string) $o['studio_name']) ?></div>
-                                    </td>
-                                    <td class="font-mono text-xs"><?= (int) $o['total_seats'] ?></td>
-                                    <td class="font-mono text-xs font-bold text-success">Rp <?= number_format((float) $o['total_amount'], 0, ',', '.') ?></td>
-                                    <td>
-                                        <span class="badge <?= $stBadge ?> badge-xs font-mono font-bold"><?= htmlspecialchars($st) ?></span>
-                                        <?php if (!empty($o['payment_type'])): ?>
-                                            <span class="badge badge-ghost badge-xs font-mono ml-1"><?= htmlspecialchars((string) $o['payment_type']) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-right">
-                                        <a href="<?= route('cinema.order.detail', ['orderNumber' => $o['order_number']]) ?>" class="btn btn-ghost btn-xs">
-                                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
+                    <tbody id="admin-orders-tbody"></tbody>
                 </table>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-base-content/60">
+                <div id="admin-orders-info" class="font-mono">Menampilkan 0 data</div>
+                <div id="admin-orders-pagination" class="join"></div>
             </div>
         </div>
     </section>
 
     <!-- TAB 2: MOVIES CRUD -->
-    <section data-admin-panel="movies" class="card bg-base-200/70 border border-base-content/10 shadow-xl hidden">
-        <div class="card-body p-3.5 sm:p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
+    <section data-admin-panel="movies" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'movies' ? '' : 'hidden' ?>">
+        <div class="card-body p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
                     <i data-lucide="clapperboard" class="w-4 h-4 text-primary"></i>
                     <span>Katalog Film</span>
                 </h2>
-                <button type="button" id="btn-open-movie-modal" class="btn btn-primary btn-sm gap-1.5">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Tambah Film
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="input input-bordered input-sm bg-base-300/70 flex items-center gap-1.5 w-full sm:w-52">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-base-content/50"></i>
+                        <input type="text" id="admin-movies-search" class="grow text-xs" placeholder="Cari judul film..." />
+                    </label>
+                    <select id="admin-movies-status-filter" class="select select-bordered select-sm bg-base-300/70 w-36 text-xs">
+                        <option value="">Semua Status</option>
+                        <option value="NOW_PLAYING">NOW_PLAYING</option>
+                        <option value="UPCOMING">UPCOMING</option>
+                        <option value="COMING_SOON">COMING_SOON</option>
+                        <option value="ARCHIVED">ARCHIVED</option>
+                    </select>
+                    <select id="admin-movies-perpage" class="select select-bordered select-sm bg-base-300/70 w-20 text-xs font-mono">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                    <button type="button" id="btn-open-movie-modal" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Film
+                    </button>
+                </div>
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-base-content/10">
                 <table class="table table-zebra table-sm w-full">
                     <thead>
-                        <tr>
+                        <tr class="text-[11px] font-mono uppercase text-base-content/60">
                             <th>Film</th>
                             <th>Rating</th>
                             <th>Durasi</th>
@@ -205,26 +387,45 @@ $adminConfig = [
                     <tbody id="admin-movies-tbody"></tbody>
                 </table>
             </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-base-content/60">
+                <div id="admin-movies-info" class="font-mono">Menampilkan 0 data</div>
+                <div id="admin-movies-pagination" class="join"></div>
+            </div>
         </div>
     </section>
 
     <!-- TAB 3: SHOWTIMES CRUD -->
-    <section data-admin-panel="showtimes" class="card bg-base-200/70 border border-base-content/10 shadow-xl hidden">
-        <div class="card-body p-3.5 sm:p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
+    <section data-admin-panel="showtimes" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'showtimes' ? '' : 'hidden' ?>">
+        <div class="card-body p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
                     <i data-lucide="calendar-clock" class="w-4 h-4 text-secondary"></i>
                     <span>Jadwal Penayangan</span>
                 </h2>
-                <button type="button" id="btn-open-showtime-modal" class="btn btn-primary btn-sm gap-1.5">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Buat Jadwal
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="input input-bordered input-sm bg-base-300/70 flex items-center gap-1.5 w-full sm:w-52">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-base-content/50"></i>
+                        <input type="text" id="admin-showtimes-search" class="grow text-xs" placeholder="Cari film, studio..." />
+                    </label>
+                    <select id="admin-showtimes-cinema-filter" class="select select-bordered select-sm bg-base-300/70 w-44 text-xs">
+                        <option value="">Semua Bioskop</option>
+                    </select>
+                    <select id="admin-showtimes-perpage" class="select select-bordered select-sm bg-base-300/70 w-20 text-xs font-mono">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                    <button type="button" id="btn-open-showtime-modal" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Buat Jadwal
+                    </button>
+                </div>
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-base-content/10">
                 <table class="table table-zebra table-sm w-full">
                     <thead>
-                        <tr>
+                        <tr class="text-[11px] font-mono uppercase text-base-content/60">
                             <th>Film</th>
                             <th>Bioskop &amp; Studio</th>
                             <th>Waktu Tayang</th>
@@ -235,26 +436,45 @@ $adminConfig = [
                     <tbody id="admin-showtimes-tbody"></tbody>
                 </table>
             </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-base-content/60">
+                <div id="admin-showtimes-info" class="font-mono">Menampilkan 0 data</div>
+                <div id="admin-showtimes-pagination" class="join"></div>
+            </div>
         </div>
     </section>
 
     <!-- TAB 4: CINEMAS CRUD -->
-    <section data-admin-panel="cinemas" class="card bg-base-200/70 border border-base-content/10 shadow-xl hidden">
-        <div class="card-body p-3.5 sm:p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
+    <section data-admin-panel="cinemas" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'cinemas' ? '' : 'hidden' ?>">
+        <div class="card-body p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
                     <i data-lucide="building-2" class="w-4 h-4 text-accent"></i>
                     <span>Cabang Bioskop</span>
                 </h2>
-                <button type="button" id="btn-open-cinema-modal" class="btn btn-primary btn-sm gap-1.5">
-                    <i data-lucide="plus" class="w-4 h-4"></i> Tambah Bioskop
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="input input-bordered input-sm bg-base-300/70 flex items-center gap-1.5 w-full sm:w-52">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-base-content/50"></i>
+                        <input type="text" id="admin-cinemas-search" class="grow text-xs" placeholder="Cari nama, kode, kota..." />
+                    </label>
+                    <select id="admin-cinemas-city-filter" class="select select-bordered select-sm bg-base-300/70 w-40 text-xs">
+                        <option value="">Semua Kota</option>
+                    </select>
+                    <select id="admin-cinemas-perpage" class="select select-bordered select-sm bg-base-300/70 w-20 text-xs font-mono">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                    <button type="button" id="btn-open-cinema-modal" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Bioskop
+                    </button>
+                </div>
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-base-content/10">
                 <table class="table table-zebra table-sm w-full">
                     <thead>
-                        <tr>
+                        <tr class="text-[11px] font-mono uppercase text-base-content/60">
                             <th>Kode</th>
                             <th>Nama Bioskop</th>
                             <th>Kota</th>
@@ -265,6 +485,11 @@ $adminConfig = [
                     <tbody id="admin-cinemas-tbody"></tbody>
                 </table>
             </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-base-content/60">
+                <div id="admin-cinemas-info" class="font-mono">Menampilkan 0 data</div>
+                <div id="admin-cinemas-pagination" class="join"></div>
+            </div>
         </div>
     </section>
 
@@ -273,7 +498,7 @@ $adminConfig = [
         <div class="modal-box bg-base-200 border border-base-content/10 max-w-lg space-y-3">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-base" id="modal-movie-title">Tambah Film Baru</h3>
-                <form method="dialog"><button class="btn btn-xs btn-circle btn-ghost"><i data-lucide="x" class="w-4 h-4"></i></button></form>
+                <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-xs btn-circle btn-ghost" aria-label="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <form id="form-admin-movie" class="space-y-2.5" data-turbo="false">
                 <input type="hidden" name="id" id="movie-id" value="" />
@@ -303,16 +528,59 @@ $adminConfig = [
                         </select>
                     </fieldset>
                 </div>
-                <fieldset class="fieldset">
-                    <legend class="fieldset-legend text-xs">URL Poster</legend>
-                    <input type="url" name="poster_url" id="movie-poster" placeholder="https://..." class="input input-sm w-full bg-base-300/80" />
+                <fieldset class="fieldset space-y-2">
+                    <legend class="fieldset-legend text-xs">Poster Film (Upload + Crop 2:3 + WebP)</legend>
+                    <div class="flex items-center gap-2.5">
+                        <img id="movie-poster-preview" src="" alt="Preview Poster" class="w-12 h-18 object-cover rounded-lg border border-base-content/15 bg-base-300 hidden shrink-0" />
+                        <div class="flex-1 space-y-1.5 min-w-0">
+                            <input type="text" name="poster_url" id="movie-poster" placeholder="https://... atau /storage/posters/..." class="input input-sm w-full bg-base-300/80 font-mono text-xs" />
+                            <input type="file" id="movie-poster-file" accept="image/*" class="file-input file-input-bordered file-input-xs w-full bg-base-300/80" />
+                        </div>
+                    </div>
+
+                    <!-- Interactive 2:3 Image Cutter & WebP Converter -->
+                    <div id="poster-cropper-box" class="hidden bg-base-300/80 border border-primary/30 rounded-xl p-3 space-y-2.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="font-bold text-primary flex items-center gap-1">
+                                <i data-lucide="crop" class="w-3.5 h-3.5"></i> Potong Poster (2:3 &rarr; 600&times;900 WebP)
+                            </span>
+                            <span id="poster-cropper-meta" class="font-mono text-base-content/60">WebP 86%</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center gap-3">
+                            <canvas
+                                id="poster-cropper-canvas"
+                                width="180"
+                                height="270"
+                                class="rounded-lg border-2 border-primary/60 bg-base-100 cursor-grab active:cursor-grabbing touch-none shrink-0"
+                            ></canvas>
+                            <div class="flex-1 w-full space-y-2.5">
+                                <div class="text-[11px] text-base-content/70">
+                                    Geser gambar di dalam bingkai untuk mengatur posisi crop, lalu atur zoom di bawah.
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-[10px] font-mono text-base-content/60">
+                                        <span>Zoom</span>
+                                        <span id="poster-cropper-zoom-val">1.00x</span>
+                                    </div>
+                                    <input type="range" id="poster-cropper-zoom" min="1" max="3" step="0.05" value="1" class="range range-primary range-xs w-full" />
+                                </div>
+                                <div class="flex flex-wrap gap-2 pt-1">
+                                    <button type="button" id="btn-crop-upload-poster" class="btn btn-primary btn-xs gap-1">
+                                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                        <span>Crop, Convert WebP &amp; Upload</span>
+                                    </button>
+                                    <button type="button" id="btn-crop-cancel" class="btn btn-ghost btn-xs">Batal</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </fieldset>
                 <fieldset class="fieldset">
                     <legend class="fieldset-legend text-xs">Sinopsis</legend>
                     <textarea name="synopsis" id="movie-synopsis" rows="2" class="textarea textarea-sm w-full bg-base-300/80"></textarea>
                 </fieldset>
                 <div class="modal-action pt-1">
-                    <form method="dialog"><button class="btn btn-ghost btn-sm">Batal</button></form>
+                    <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm gap-1.5">
                         <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Film
                     </button>
@@ -327,7 +595,7 @@ $adminConfig = [
         <div class="modal-box bg-base-200 border border-base-content/10 max-w-md space-y-3">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-base">Buat Jadwal Tayang Baru</h3>
-                <form method="dialog"><button class="btn btn-xs btn-circle btn-ghost"><i data-lucide="x" class="w-4 h-4"></i></button></form>
+                <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-xs btn-circle btn-ghost" aria-label="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <form id="form-admin-showtime" class="space-y-2.5" data-turbo="false">
                 <fieldset class="fieldset">
@@ -353,7 +621,7 @@ $adminConfig = [
                     <input type="number" name="base_price" id="showtime-price" value="55000" min="10000" step="1000" required class="input input-sm w-full bg-base-300/80 font-mono" />
                 </fieldset>
                 <div class="modal-action pt-1">
-                    <form method="dialog"><button class="btn btn-ghost btn-sm">Batal</button></form>
+                    <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm gap-1.5">
                         <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Jadwal
                     </button>
@@ -368,7 +636,7 @@ $adminConfig = [
         <div class="modal-box bg-base-200 border border-base-content/10 max-w-md space-y-3">
             <div class="flex items-center justify-between">
                 <h3 class="font-bold text-base" id="modal-cinema-title">Tambah Bioskop Baru</h3>
-                <form method="dialog"><button class="btn btn-xs btn-circle btn-ghost"><i data-lucide="x" class="w-4 h-4"></i></button></form>
+                <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-xs btn-circle btn-ghost" aria-label="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
             <form id="form-admin-cinema" class="space-y-2.5" data-turbo="false">
                 <input type="hidden" name="id" id="cinema-id" value="" />
@@ -395,7 +663,7 @@ $adminConfig = [
                     <span class="text-xs font-medium">Bioskop Aktif</span>
                 </label>
                 <div class="modal-action pt-1">
-                    <form method="dialog"><button class="btn btn-ghost btn-sm">Batal</button></form>
+                    <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm gap-1.5">
                         <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Bioskop
                     </button>

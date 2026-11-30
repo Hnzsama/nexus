@@ -33,8 +33,18 @@ class AdminDashboard {
     this.orders = config.orders || [];
     this.totalRevenue = Number(config.totalRevenue || 0);
 
+    this.tableState = {
+      orders: { search: '', filter: '', page: 1, perPage: 10 },
+      movies: { search: '', filter: '', page: 1, perPage: 10 },
+      showtimes: { search: '', filter: '', page: 1, perPage: 10 },
+      cinemas: { search: '', filter: '', page: 1, perPage: 10 },
+    };
+
     this.bindTabs();
     this.bindActions();
+    this.bindDataTableControls();
+    this.bindPosterCropper();
+    this.populateTableFilters();
     this.renderAllTables();
     this.populateSelectOptions();
   }
@@ -61,9 +71,6 @@ class AdminDashboard {
 
   bindActions() {
     document.getElementById('btn-admin-refresh')?.addEventListener('click', () => this.refreshAllData());
-    document.getElementById('admin-order-status-filter')?.addEventListener('change', (e) => {
-      this.fetchOrders(e.target.value);
-    });
 
     // Movie modal
     document.getElementById('btn-open-movie-modal')?.addEventListener('click', () => this.openMovieModal());
@@ -88,6 +95,126 @@ class AdminDashboard {
       e.preventDefault();
       this.submitCinemaForm(e.target);
     });
+  }
+
+  bindDataTableControls() {
+    const setupControl = (key, searchId, filterId, perPageId, renderFn) => {
+      document.getElementById(searchId)?.addEventListener('input', (e) => {
+        this.tableState[key].search = String(e.target.value || '').trim().toLowerCase();
+        this.tableState[key].page = 1;
+        renderFn();
+      });
+      document.getElementById(filterId)?.addEventListener('change', (e) => {
+        this.tableState[key].filter = String(e.target.value || '');
+        this.tableState[key].page = 1;
+        renderFn();
+      });
+      document.getElementById(perPageId)?.addEventListener('change', (e) => {
+        this.tableState[key].perPage = Math.max(1, Number(e.target.value || 10));
+        this.tableState[key].page = 1;
+        renderFn();
+      });
+    };
+
+    setupControl('orders', 'admin-orders-search', 'admin-order-status-filter', 'admin-orders-perpage', () => this.renderOrdersTable());
+    setupControl('movies', 'admin-movies-search', 'admin-movies-status-filter', 'admin-movies-perpage', () => this.renderMoviesTable());
+    setupControl('showtimes', 'admin-showtimes-search', 'admin-showtimes-cinema-filter', 'admin-showtimes-perpage', () => this.renderShowtimesTable());
+    setupControl('cinemas', 'admin-cinemas-search', 'admin-cinemas-city-filter', 'admin-cinemas-perpage', () => this.renderCinemasTable());
+
+    // Quick search di topbar admin menyaring tabel panel yang sedang aktif
+    const quickSearch = document.getElementById('admin-quick-search');
+    if (quickSearch && quickSearch.dataset.bound !== '1') {
+      quickSearch.dataset.bound = '1';
+      quickSearch.addEventListener('input', (e) => {
+        const val = String(e.target.value || '');
+        const visiblePanel = this.rootEl.querySelector('[data-admin-panel]:not(.hidden)');
+        const key = visiblePanel?.dataset?.adminPanel;
+        if (!key || !this.tableState[key]) return;
+        const inputMap = {
+          orders: 'admin-orders-search',
+          movies: 'admin-movies-search',
+          showtimes: 'admin-showtimes-search',
+          cinemas: 'admin-cinemas-search',
+        };
+        const targetInput = document.getElementById(inputMap[key]);
+        if (targetInput) {
+          targetInput.value = val;
+          targetInput.dispatchEvent(new Event('input'));
+        }
+      });
+    }
+  }
+
+  populateTableFilters() {
+    const cinemaFilter = document.getElementById('admin-showtimes-cinema-filter');
+    if (cinemaFilter) {
+      const current = cinemaFilter.value;
+      const names = Array.from(new Set(this.cinemas.map((c) => c.name).filter(Boolean))).sort();
+      cinemaFilter.innerHTML =
+        '<option value="">Semua Bioskop</option>' +
+        names.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+      cinemaFilter.value = current;
+    }
+
+    const cityFilter = document.getElementById('admin-cinemas-city-filter');
+    if (cityFilter) {
+      const current = cityFilter.value;
+      const cities = Array.from(new Set(this.cinemas.map((c) => c.city).filter(Boolean))).sort();
+      cityFilter.innerHTML =
+        '<option value="">Semua Kota</option>' +
+        cities.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      cityFilter.value = current;
+    }
+  }
+
+  paginateRows(items, key, infoId, paginationId, renderFn) {
+    const state = this.tableState[key];
+    const total = items.length;
+    const totalPages = Math.max(1, Math.ceil(total / state.perPage));
+    if (state.page > totalPages) state.page = totalPages;
+
+    const startIdx = (state.page - 1) * state.perPage;
+    const paged = items.slice(startIdx, startIdx + state.perPage);
+
+    const infoEl = document.getElementById(infoId);
+    if (infoEl) {
+      if (total === 0) {
+        infoEl.textContent = 'Menampilkan 0 data';
+      } else {
+        const endIdx = Math.min(startIdx + state.perPage, total);
+        infoEl.textContent = `Menampilkan ${startIdx + 1}–${endIdx} dari ${total} data`;
+      }
+    }
+
+    const pagEl = document.getElementById(paginationId);
+    if (pagEl) {
+      if (totalPages <= 1) {
+        pagEl.innerHTML = '';
+      } else {
+        const btns = [];
+        btns.push(`<button type="button" data-page="${state.page - 1}" class="join-item btn btn-xs" ${state.page <= 1 ? 'disabled' : ''}>«</button>`);
+        for (let p = 1; p <= totalPages; p++) {
+          if (p === 1 || p === totalPages || Math.abs(p - state.page) <= 1) {
+            btns.push(`<button type="button" data-page="${p}" class="join-item btn btn-xs ${p === state.page ? 'btn-primary' : ''}">${p}</button>`);
+          } else if (Math.abs(p - state.page) === 2) {
+            btns.push('<button type="button" class="join-item btn btn-xs btn-disabled">…</button>');
+          }
+        }
+        btns.push(`<button type="button" data-page="${state.page + 1}" class="join-item btn btn-xs" ${state.page >= totalPages ? 'disabled' : ''}>»</button>`);
+        pagEl.innerHTML = btns.join('');
+        pagEl.querySelectorAll('button[data-page]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const next = Number(b.dataset.page);
+            if (next >= 1 && next <= totalPages) {
+              state.page = next;
+              renderFn();
+            }
+          });
+        });
+      }
+    }
+
+    return paged;
   }
 
   async apiRequest(url, method = 'GET', body = null) {
@@ -127,6 +254,7 @@ class AdminDashboard {
       this.totalRevenue = Number(ordRes.total_revenue || 0);
 
       this.updateKpiStats();
+      this.populateTableFilters();
       this.renderAllTables();
       this.populateSelectOptions();
       showToast('Data backoffice diperbarui!', 'success', 2200);
@@ -172,12 +300,24 @@ class AdminDashboard {
   renderOrdersTable() {
     const tbody = document.getElementById('admin-orders-tbody');
     if (!tbody) return;
-    if (!this.orders.length) {
+
+    const { search, filter } = this.tableState.orders;
+    const filtered = this.orders.filter((o) => {
+      if (filter && String(o.status || '').toUpperCase() !== filter) return false;
+      if (search) {
+        const hay = `${o.order_number} ${o.user_name} ${o.user_email} ${o.movie_title} ${o.cinema_name} ${o.studio_name}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const paged = this.paginateRows(filtered, 'orders', 'admin-orders-info', 'admin-orders-pagination', () => this.renderOrdersTable());
+    if (!paged.length) {
       tbody.innerHTML = '<tr><td colspan="7" class="text-center text-xs text-base-content/50 py-6">Tidak ada transaksi ditemukan.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = this.orders
+    tbody.innerHTML = paged
       .map((o) => {
         const st = String(o.status || '').toUpperCase();
         const badgeCls = st === 'PAID' ? 'badge-success' : st === 'UNPAID' ? 'badge-warning' : 'badge-error';
@@ -213,12 +353,24 @@ class AdminDashboard {
   renderMoviesTable() {
     const tbody = document.getElementById('admin-movies-tbody');
     if (!tbody) return;
-    if (!this.movies.length) {
+
+    const { search, filter } = this.tableState.movies;
+    const filtered = this.movies.filter((m) => {
+      if (filter && String(m.status || '').toUpperCase() !== filter) return false;
+      if (search) {
+        const hay = `${m.title} ${m.slug} ${m.age_rating}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const paged = this.paginateRows(filtered, 'movies', 'admin-movies-info', 'admin-movies-pagination', () => this.renderMoviesTable());
+    if (!paged.length) {
       tbody.innerHTML = '<tr><td colspan="5" class="text-center text-xs text-base-content/50 py-6">Belum ada film.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = this.movies
+    tbody.innerHTML = paged
       .map((m) => {
         const statusBadge = m.status === 'NOW_PLAYING' ? 'badge-success' : m.status === 'UPCOMING' ? 'badge-info' : 'badge-neutral';
         return `
@@ -254,12 +406,24 @@ class AdminDashboard {
   renderShowtimesTable() {
     const tbody = document.getElementById('admin-showtimes-tbody');
     if (!tbody) return;
-    if (!this.showtimes.length) {
+
+    const { search, filter } = this.tableState.showtimes;
+    const filtered = this.showtimes.filter((st) => {
+      if (filter && String(st.cinema_name || '') !== filter) return false;
+      if (search) {
+        const hay = `${st.movie_title} ${st.cinema_name} ${st.studio_name} ${st.start_time}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const paged = this.paginateRows(filtered, 'showtimes', 'admin-showtimes-info', 'admin-showtimes-pagination', () => this.renderShowtimesTable());
+    if (!paged.length) {
       tbody.innerHTML = '<tr><td colspan="5" class="text-center text-xs text-base-content/50 py-6">Belum ada jadwal tayang.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = this.showtimes
+    tbody.innerHTML = paged
       .map((st) => `
         <tr>
           <td class="font-bold text-xs">${escapeHtml(st.movie_title)}</td>
@@ -285,12 +449,24 @@ class AdminDashboard {
   renderCinemasTable() {
     const tbody = document.getElementById('admin-cinemas-tbody');
     if (!tbody) return;
-    if (!this.cinemas.length) {
+
+    const { search, filter } = this.tableState.cinemas;
+    const filtered = this.cinemas.filter((c) => {
+      if (filter && String(c.city || '') !== filter) return false;
+      if (search) {
+        const hay = `${c.code} ${c.name} ${c.city} ${c.address}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const paged = this.paginateRows(filtered, 'cinemas', 'admin-cinemas-info', 'admin-cinemas-pagination', () => this.renderCinemasTable());
+    if (!paged.length) {
       tbody.innerHTML = '<tr><td colspan="5" class="text-center text-xs text-base-content/50 py-6">Belum ada bioskop.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = this.cinemas
+    tbody.innerHTML = paged
       .map((c) => `
         <tr>
           <td><span class="badge badge-accent badge-soft badge-xs font-mono">${escapeHtml(c.code)}</span></td>
@@ -342,9 +518,210 @@ class AdminDashboard {
     document.getElementById('movie-duration').value = movie ? String(movie.duration_minutes || 120) : '120';
     document.getElementById('movie-rating').value = movie ? movie.age_rating || '13+' : '13+';
     document.getElementById('movie-status').value = movie ? movie.status || 'NOW_PLAYING' : 'NOW_PLAYING';
-    document.getElementById('movie-poster').value = movie ? movie.poster_url || '' : '';
+    const posterVal = movie ? movie.poster_url || '' : '';
+    document.getElementById('movie-poster').value = posterVal;
     document.getElementById('movie-synopsis').value = movie ? movie.synopsis || '' : '';
+
+    const preview = document.getElementById('movie-poster-preview');
+    if (preview) {
+      if (posterVal) {
+        preview.src = posterVal;
+        preview.classList.remove('hidden');
+      } else {
+        preview.src = '';
+        preview.classList.add('hidden');
+      }
+    }
+    const fileInput = document.getElementById('movie-poster-file');
+    if (fileInput) fileInput.value = '';
+    document.getElementById('poster-cropper-box')?.classList.add('hidden');
+    this.cropState = null;
+
     document.getElementById('modal-admin-movie')?.showModal();
+  }
+
+  bindPosterCropper() {
+    const fileInput = document.getElementById('movie-poster-file');
+    const posterInput = document.getElementById('movie-poster');
+    const previewImg = document.getElementById('movie-poster-preview');
+    const cropBox = document.getElementById('poster-cropper-box');
+    const canvas = document.getElementById('poster-cropper-canvas');
+    const zoomInput = document.getElementById('poster-cropper-zoom');
+    const zoomValEl = document.getElementById('poster-cropper-zoom-val');
+    const uploadBtn = document.getElementById('btn-crop-upload-poster');
+    const cancelBtn = document.getElementById('btn-crop-cancel');
+
+    if (posterInput && previewImg) {
+      posterInput.addEventListener('input', () => {
+        const val = posterInput.value.trim();
+        if (val) {
+          previewImg.src = val;
+          previewImg.classList.remove('hidden');
+        } else {
+          previewImg.classList.add('hidden');
+        }
+      });
+    }
+
+    if (!fileInput || !canvas || !cropBox) return;
+
+    const drawPreview = () => {
+      if (!this.cropState?.img) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const { img, zoom, offsetX, offsetY } = this.cropState;
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const baseScale = Math.max(cw / img.width, ch / img.height);
+      const scale = baseScale * zoom;
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+
+      const maxPanX = Math.max(0, (drawW - cw) / 2);
+      const maxPanY = Math.max(0, (drawH - ch) / 2);
+      this.cropState.offsetX = Math.max(-maxPanX, Math.min(maxPanX, offsetX));
+      this.cropState.offsetY = Math.max(-maxPanY, Math.min(maxPanY, offsetY));
+
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(
+        img,
+        (cw - drawW) / 2 + this.cropState.offsetX,
+        (ch - drawH) / 2 + this.cropState.offsetY,
+        drawW,
+        drawH
+      );
+    };
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          this.cropState = { img, zoom: 1, offsetX: 0, offsetY: 0, dragging: false, startX: 0, startY: 0 };
+          if (zoomInput) zoomInput.value = '1';
+          if (zoomValEl) zoomValEl.textContent = '1.00x';
+          cropBox.classList.remove('hidden');
+          drawPreview();
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    zoomInput?.addEventListener('input', () => {
+      if (!this.cropState) return;
+      this.cropState.zoom = Number(zoomInput.value || 1);
+      if (zoomValEl) zoomValEl.textContent = `${this.cropState.zoom.toFixed(2)}x`;
+      drawPreview();
+    });
+
+    const startDrag = (clientX, clientY) => {
+      if (!this.cropState) return;
+      this.cropState.dragging = true;
+      this.cropState.startX = clientX;
+      this.cropState.startY = clientY;
+    };
+    const moveDrag = (clientX, clientY) => {
+      if (!this.cropState?.dragging) return;
+      this.cropState.offsetX += clientX - this.cropState.startX;
+      this.cropState.offsetY += clientY - this.cropState.startY;
+      this.cropState.startX = clientX;
+      this.cropState.startY = clientY;
+      drawPreview();
+    };
+    const endDrag = () => {
+      if (this.cropState) this.cropState.dragging = false;
+    };
+
+    canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+    window.addEventListener('mouseup', endDrag);
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    canvas.addEventListener('touchend', endDrag);
+
+    cancelBtn?.addEventListener('click', () => {
+      cropBox.classList.add('hidden');
+      fileInput.value = '';
+      this.cropState = null;
+    });
+
+    uploadBtn?.addEventListener('click', async () => {
+      if (!this.cropState?.img) return;
+      const outW = 600;
+      const outH = 900;
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const outCtx = outCanvas.getContext('2d');
+      if (!outCtx) return;
+
+      const { img, zoom, offsetX, offsetY } = this.cropState;
+      const ratio = outW / canvas.width;
+      const baseScale = Math.max(outW / img.width, outH / img.height);
+      const scale = baseScale * zoom;
+      const drawW = img.width * scale;
+      const drawH = img.height * scale;
+
+      outCtx.drawImage(
+        img,
+        (outW - drawW) / 2 + offsetX * ratio,
+        (outH - drawH) / 2 + offsetY * ratio,
+        drawW,
+        drawH
+      );
+
+      const originalHtml = uploadBtn.innerHTML;
+      uploadBtn.disabled = true;
+      uploadBtn.innerHTML = '<span class="loading loading-spinner loading-xs"></span><span>Mengonversi WebP...</span>';
+
+      try {
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/webp', 0.86));
+        if (!blob) throw new Error('Gagal mengonversi gambar ke WebP.');
+
+        const fd = new FormData();
+        fd.append('poster', blob, 'poster.webp');
+
+        const uploadUrl = this.config.apiUploadPoster || '/api/admin/movies/upload-poster';
+        const res = await fetch(uploadUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+          },
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status === 'error' || !data.url) {
+          throw new Error(data.message || 'Gagal mengunggah poster.');
+        }
+
+        if (posterInput) posterInput.value = data.url;
+        if (previewImg) {
+          previewImg.src = data.url;
+          previewImg.classList.remove('hidden');
+        }
+        cropBox.classList.add('hidden');
+        fileInput.value = '';
+        this.cropState = null;
+        showToast('Poster berhasil di-crop & dikonversi ke WebP!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Gagal mengunggah poster.', 'error');
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = originalHtml;
+        initLucideIcons(uploadBtn);
+      }
+    });
   }
 
   async submitMovieForm(form) {

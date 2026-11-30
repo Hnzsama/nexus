@@ -70,3 +70,23 @@ Router::get('/admin', [AdminPageController::class, 'index'])
     ->middleware(AuthMiddleware::class)
     ->middleware(AdminMiddleware::class)
     ->name('admin.dashboard');
+
+Router::get('/admin/orders', [AdminPageController::class, 'orders'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('admin.orders');
+
+Router::get('/admin/movies', [AdminPageController::class, 'movies'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('admin.movies');
+
+Router::get('/admin/showtimes', [AdminPageController::class, 'showtimes'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('admin.showtimes');
+
+Router::get('/admin/cinemas', [AdminPageController::class, 'cinemas'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('admin.cinemas');

@@ -67,6 +67,11 @@ Router::delete('/api/admin/movies/{id}', [MovieController::class, 'destroy'])
     ->middleware(AdminMiddleware::class)
     ->name('api.admin.movies.destroy');
 
+Router::post('/api/admin/movies/upload-poster', [MovieController::class, 'uploadPoster'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.movies.upload_poster');
+
 // =========================================================================
 // 3. MANAJEMEN JADWAL PENAYANGAN (SHOWTIMES)
 // =========================================================================

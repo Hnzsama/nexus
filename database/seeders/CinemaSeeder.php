@@ -42,24 +42,40 @@ class CinemaSeeder
             }
         }
 
-        // Ambil cinema ID pertama
-        $cinemaId = (int) $pdo->query("SELECT id FROM cinemas ORDER BY id ASC LIMIT 1")->fetchColumn();
+        // Ambil semua cinema ID
+        $allCinemaIds = $pdo->query("SELECT id FROM cinemas ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
 
-        // 2. Seed Studios
-        $studios = [
-            ['name' => 'Studio 1 (IMAX)', 'studio_type' => 'IMAX', 'capacity' => 98],
-            ['name' => 'Studio 2 (Deluxe)', 'studio_type' => 'DELUXE', 'capacity' => 98],
+        // 2. Seed Studios untuk setiap cinema
+        $studiosByCinema = [
+            'CGV-GI' => [
+                ['name' => 'Studio 1 (IMAX)', 'studio_type' => 'IMAX', 'capacity' => 98],
+                ['name' => 'Studio 2 (Deluxe)', 'studio_type' => 'DELUXE', 'capacity' => 98],
+            ],
+            'XXI-SC' => [
+                ['name' => 'Studio 1 (Premiere)', 'studio_type' => 'PREMIERE', 'capacity' => 84],
+                ['name' => 'Studio 2 (Regular)', 'studio_type' => 'REGULAR', 'capacity' => 98],
+            ],
         ];
 
-        foreach ($studios as $s) {
-            $stmt = $pdo->prepare("SELECT id FROM studios WHERE cinema_id = ? AND name = ?");
-            $stmt->execute([$cinemaId, $s['name']]);
-            if (!$stmt->fetch()) {
-                $ins = $pdo->prepare("
-                    INSERT INTO studios (cinema_id, name, studio_type, capacity, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                ");
-                $ins->execute([$cinemaId, $s['name'], $s['studio_type'], $s['capacity'], $now, $now]);
+        foreach ($cinemas as $c) {
+            $stmt = $pdo->prepare("SELECT id FROM cinemas WHERE code = ?");
+            $stmt->execute([$c['code']]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!$row) {
+                continue;
+            }
+            $cinemaId = (int) $row['id'];
+            $studiosForCinema = $studiosByCinema[$c['code']] ?? [];
+            foreach ($studiosForCinema as $s) {
+                $stmt = $pdo->prepare("SELECT id FROM studios WHERE cinema_id = ? AND name = ?");
+                $stmt->execute([$cinemaId, $s['name']]);
+                if (!$stmt->fetch()) {
+                    $ins = $pdo->prepare("
+                        INSERT INTO studios (cinema_id, name, studio_type, capacity, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    ");
+                    $ins->execute([$cinemaId, $s['name'], $s['studio_type'], $s['capacity'], $now, $now]);
+                }
             }
         }
 

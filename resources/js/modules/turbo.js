@@ -91,6 +91,40 @@ export class NexusTurboRouter {
             'text-base-content/70 hover:text-base-content hover:bg-base-content/10 font-medium gap-2 transition-all';
         }
       });
+
+      // Sync Admin Sidebar Active State & Breadcrumb
+      const adminLinks = document.querySelectorAll('#admin-sidebar-nav a[data-admin-nav]');
+      if (adminLinks.length > 0) {
+        const activeKey = path.startsWith('/admin/orders')
+          ? 'orders'
+          : path.startsWith('/admin/movies')
+            ? 'movies'
+            : path.startsWith('/admin/showtimes')
+              ? 'showtimes'
+              : path.startsWith('/admin/cinemas')
+                ? 'cinemas'
+                : 'overview';
+
+        const titles = {
+          overview: 'Dashboard Overview',
+          orders: 'Transaksi & Order',
+          movies: 'Kelola Film',
+          showtimes: 'Kelola Jadwal',
+          cinemas: 'Kelola Bioskop',
+        };
+
+        adminLinks.forEach((link) => {
+          const isAct = link.getAttribute('data-admin-nav') === activeKey;
+          link.className = isAct
+            ? 'bg-primary/15 text-primary font-semibold border-l-2 border-primary rounded-l-none'
+            : 'text-base-content/70 hover:text-base-content hover:bg-base-content/5';
+        });
+
+        const subTitle = document.getElementById('admin-subheader-title');
+        const crumbCur = document.getElementById('admin-breadcrumb-current');
+        if (subTitle) subTitle.textContent = titles[activeKey] || 'Dashboard Overview';
+        if (crumbCur) crumbCur.textContent = titles[activeKey] || 'Dashboard Overview';
+      }
     } catch (_) {}
   }
 

@@ -15,15 +15,37 @@ use PDO;
 /**
  * Class AdminPageController
  *
- * Menyajikan halaman dashboard Backoffice Administrator (/admin)
- * untuk mengelola bioskop, film, jadwal tayang, dan laporan transaksi.
+ * Menyajikan halaman dashboard Backoffice Administrator (/admin/*)
+ * dengan layout sidebar terpisah untuk Overview, Transaksi, Film, Jadwal, dan Bioskop.
  */
 class AdminPageController extends Controller
 {
-    /**
-     * Tampilkan halaman utama Admin Backoffice.
-     */
     public function index(Request $request): Response
+    {
+        return $this->renderSection('overview');
+    }
+
+    public function orders(Request $request): Response
+    {
+        return $this->renderSection('orders');
+    }
+
+    public function movies(Request $request): Response
+    {
+        return $this->renderSection('movies');
+    }
+
+    public function showtimes(Request $request): Response
+    {
+        return $this->renderSection('showtimes');
+    }
+
+    public function cinemas(Request $request): Response
+    {
+        return $this->renderSection('cinemas');
+    }
+
+    private function renderSection(string $activeSection): Response
     {
         $pdo = Connection::getPdo();
 
@@ -61,15 +83,52 @@ class AdminPageController extends Controller
             LIMIT 100
         ")->fetchAll(PDO::FETCH_ASSOC);
 
-        $totalRevenue = (float) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'PAID'")->fetchColumn();
+        $totalRevenue   = (float) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'PAID'")->fetchColumn();
+        $paidCount      = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'PAID'")->fetchColumn();
+        $unpaidCount    = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'UNPAID'")->fetchColumn();
+        $expiredCount   = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE status IN ('EXPIRED', 'CANCELLED')")->fetchColumn();
+        $ticketsCount   = (int) $pdo->query("SELECT COUNT(*) FROM tickets")->fetchColumn();
+        $checkedInCount = (int) $pdo->query("SELECT COUNT(*) FROM tickets WHERE checkin_status = 'CHECKED_IN'")->fetchColumn();
+
+        $topMovies = $pdo->query("
+            SELECT m.title, COUNT(o.id) AS paid_orders, COALESCE(SUM(o.total_seats), 0) AS seats_sold, COALESCE(SUM(o.total_amount), 0) AS revenue
+            FROM orders o
+            JOIN showtimes st ON st.id = o.showtime_id
+            JOIN movies m ON m.id = st.movie_id
+            WHERE o.status = 'PAID'
+            GROUP BY m.id, m.title
+            ORDER BY revenue DESC
+            LIMIT 5
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $cinemaStats = $pdo->query("
+            SELECT c.name, c.city, c.code,
+                   COUNT(DISTINCT s.id) AS studio_count,
+                   COALESCE(SUM(CASE WHEN o.status = 'PAID' THEN o.total_seats ELSE 0 END), 0) AS seats_sold,
+                   COALESCE(SUM(CASE WHEN o.status = 'PAID' THEN o.total_amount ELSE 0 END), 0) AS revenue
+            FROM cinemas c
+            LEFT JOIN studios s ON s.cinema_id = c.id
+            LEFT JOIN showtimes st ON st.studio_id = s.id
+            LEFT JOIN orders o ON o.showtime_id = st.id
+            GROUP BY c.id, c.name, c.city, c.code
+            ORDER BY revenue DESC
+        ")->fetchAll(PDO::FETCH_ASSOC);
 
         return $this->view('pages/admin/index', [
-            'cinemas'      => $cinemas,
-            'studios'      => $studios,
-            'movies'       => $movies,
-            'showtimes'    => $showtimes,
-            'orders'       => $orders,
-            'totalRevenue' => $totalRevenue,
+            'activeSection'  => $activeSection,
+            'cinemas'        => $cinemas,
+            'studios'        => $studios,
+            'movies'         => $movies,
+            'showtimes'      => $showtimes,
+            'orders'         => $orders,
+            'totalRevenue'   => $totalRevenue,
+            'paidCount'      => $paidCount,
+            'unpaidCount'    => $unpaidCount,
+            'expiredCount'   => $expiredCount,
+            'ticketsCount'   => $ticketsCount,
+            'checkedInCount' => $checkedInCount,
+            'topMovies'      => $topMovies,
+            'cinemaStats'    => $cinemaStats,
         ]);
     }
 }

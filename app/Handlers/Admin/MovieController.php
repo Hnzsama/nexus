@@ -8,6 +8,7 @@ use App\Handlers\Controller;
 use App\Models\Movie;
 use Core\Http\Request;
 use Core\Http\Response;
+use Core\Storage\Storage;
 use OpenApi\Attributes as OA;
 
 /**
@@ -158,5 +159,84 @@ class MovieController extends Controller
             'status'  => 'success',
             'message' => 'Film berhasil dihapus dari sistem.',
         ]);
+    }
+
+    /**
+     * Upload poster film yang sudah di-crop dan dikonversi ke WebP ke Storage public.
+     */
+    public function uploadPoster(Request $request): Response
+    {
+        $file = $request->file('poster');
+        if (!$file || !$file->isValid()) {
+            return Response::json([
+                'status'  => 'error',
+                'message' => 'File poster tidak ditemukan atau gagal diunggah.',
+            ], 422);
+        }
+
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            return Response::json([
+                'status'  => 'error',
+                'message' => 'Ukuran file poster maksimal 5 MB.',
+            ], 422);
+        }
+
+        $tmpPath = $file->getRealPath();
+        $rawBytes = @file_get_contents($tmpPath);
+        if ($rawBytes === false || $rawBytes === '') {
+            return Response::json([
+                'status'  => 'error',
+                'message' => 'Gagal membaca data gambar poster.',
+            ], 422);
+        }
+
+        $mime = strtolower((string) $file->getMimeType());
+        $allowedMimes = ['image/webp', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
+        if (!in_array($mime, $allowedMimes, true)) {
+            return Response::json([
+                'status'  => 'error',
+                'message' => 'Format gambar harus WebP, JPG, PNG, atau GIF.',
+            ], 422);
+        }
+
+        $webpBytes = $rawBytes;
+        $ext = 'webp';
+
+        // Pastikan hasil akhir terkonversi ke WebP di server (jika GD WebP tersedia)
+        if ($mime !== 'image/webp' && function_exists('imagecreatefromstring') && function_exists('imagewebp')) {
+            $img = @imagecreatefromstring($rawBytes);
+            if ($img !== false) {
+                imagepalettetotruecolor($img);
+                imagealphablending($img, true);
+                imagesavealpha($img, true);
+                ob_start();
+                $ok = imagewebp($img, null, 86);
+                $converted = ob_get_clean();
+                if ($ok && is_string($converted) && $converted !== '') {
+                    $webpBytes = $converted;
+                } else {
+                    $ext = $file->getClientOriginalExtension() ?: 'png';
+                }
+            } else {
+                $ext = $file->getClientOriginalExtension() ?: 'png';
+            }
+        }
+
+        $filename = 'posters/poster-' . date('YmdHis') . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $saved = Storage::disk('public')->put($filename, $webpBytes);
+
+        if (!$saved) {
+            return Response::json([
+                'status'  => 'error',
+                'message' => 'Gagal menyimpan file poster ke storage public.',
+            ], 500);
+        }
+
+        return Response::json([
+            'status'  => 'success',
+            'message' => 'Poster berhasil di-crop, dikonversi ke WebP, dan diunggah.',
+            'url'     => Storage::disk('public')->url($filename),
+            'path'    => $filename,
+        ], 201);
     }
 }
