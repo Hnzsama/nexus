@@ -167,7 +167,8 @@ class BookingService
         int $showtimeId,
         array $seatIds,
         int $userId,
-        array $customer
+        array $customer,
+        string $paymentMethod = 'qris'
     ): array {
         if ($showtimeId <= 0 || empty($seatIds)) {
             throw new Exception("Jadwal tayang atau daftar kursi tidak boleh kosong.", 422);
@@ -281,7 +282,11 @@ class BookingService
                 $basePrice = 50000.00;
             }
 
-            $totalAmount = $basePrice * $seatCount;
+            $subtotal = $basePrice * $seatCount;
+            $feeCalc = MidtransService::calculateAdminFee($subtotal, $paymentMethod);
+            $paymentChannel = $feeCalc['payment_method'];
+            $adminFee = $feeCalc['admin_fee'];
+            $totalAmount = $feeCalc['total_amount'];
 
             // =========================================================================
             // ATURAN 5: HOLD DURATION TEPAT 10 MENIT (600 DETIK) DI DATABASE
@@ -332,35 +337,77 @@ class BookingService
                 ];
             }
 
+            // Tambahkan item Biaya Admin agar total item_details == gross_amount Midtrans
+            if ($adminFee > 0) {
+                $feeLabel = $paymentChannel === MidtransService::METHOD_QRIS
+                    ? 'Biaya Admin QRIS (0.7%)'
+                    : 'Biaya Admin ' . strtoupper($paymentChannel) . ' VA';
+                $itemDetails[] = [
+                    'id' => 'ADMIN-FEE',
+                    'price' => $adminFee,
+                    'quantity' => 1,
+                    'name' => $feeLabel,
+                ];
+            }
+
             // =========================================================================
-            // ATURAN 6: REQUEST MIDTRANS SNAP TOKEN DENGAN SINKRONISASI ASIMETRIS (540s)
+            // ATURAN 6: MIDTRANS CORE API (/v2/charge) DENGAN CUSTOM EXPIRY 540s
             // =========================================================================
             $midtrans = new MidtransService();
-            $snapResult = $midtrans->createSnapTransaction($orderNumber, $totalAmount, $itemDetails, $customer);
+            $chargeResult = $midtrans->chargeCoreTransaction($paymentChannel, $orderNumber, $totalAmount, $itemDetails, $customer);
+
+            $storedPaymentMeta = [
+                'channel'      => $paymentChannel,
+                'subtotal'     => $subtotal,
+                'admin_fee'    => $adminFee,
+                'total_amount' => $totalAmount,
+                'qr_string'    => $chargeResult['qr_string'],
+                'qr_url'       => $chargeResult['qr_url'],
+                'va_number'    => $chargeResult['va_number'],
+                'bank'         => $chargeResult['bank'],
+                'expiry_time'  => $chargeResult['expiry_time'],
+                'midtrans_raw' => $chargeResult['raw_response'],
+            ];
 
             // Simpan catatan pembayaran
             $payInsert = $pdo->prepare("
-                INSERT INTO payments (order_id, snap_token, gross_amount, transaction_status, created_at, updated_at)
-                VALUES (?, ?, ?, 'pending', datetime('now'), datetime('now'))
+                INSERT INTO payments (order_id, snap_token, payment_type, transaction_status, midtrans_transaction_id, gross_amount, raw_response_json, created_at, updated_at)
+                VALUES (?, NULL, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
             ");
             if ($driver !== 'sqlite') {
                 $payInsert = $pdo->prepare("
-                    INSERT INTO payments (order_id, snap_token, gross_amount, transaction_status, created_at, updated_at)
-                    VALUES (?, ?, ?, 'pending', NOW(), NOW())
+                    INSERT INTO payments (order_id, snap_token, payment_type, transaction_status, midtrans_transaction_id, gross_amount, raw_response_json, created_at, updated_at)
+                    VALUES (?, NULL, ?, ?, ?, ?, ?, NOW(), NOW())
                 ");
             }
-            $payInsert->execute([$orderId, $snapResult['token'], $totalAmount]);
+            $payInsert->execute([
+                $orderId,
+                $chargeResult['payment_type'],
+                $chargeResult['transaction_status'],
+                $chargeResult['midtrans_transaction_id'],
+                $totalAmount,
+                json_encode($storedPaymentMeta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            ]);
 
             // Commit seluruh transaksi jika semua tahapan berhasil
             $pdo->commit();
 
             return [
-                'order_number' => $orderNumber,
-                'snap_token' => $snapResult['token'],
-                'redirect_url' => $snapResult['redirect_url'],
-                'expires_at' => $expiresAt,
-                'expires_in_seconds' => self::HOLD_DURATION_SECONDS,
-                'total_amount' => $totalAmount,
+                'order_number'        => $orderNumber,
+                'payment_method'      => $paymentChannel,
+                'subtotal'            => $subtotal,
+                'admin_fee'           => $adminFee,
+                'total_amount'        => $totalAmount,
+                'expires_at'          => $expiresAt,
+                'expires_in_seconds'  => self::HOLD_DURATION_SECONDS,
+                'payment_instruction' => [
+                    'channel'     => $paymentChannel,
+                    'qr_string'   => $chargeResult['qr_string'],
+                    'qr_url'      => $chargeResult['qr_url'],
+                    'va_number'   => $chargeResult['va_number'],
+                    'bank'        => $chargeResult['bank'],
+                    'expiry_time' => $chargeResult['expiry_time'],
+                ],
             ];
 
         } catch (Exception $e) {

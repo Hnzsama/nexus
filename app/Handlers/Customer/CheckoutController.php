@@ -7,6 +7,8 @@ namespace App\Handlers\Customer;
 use App\Handlers\Controller;
 use App\Requests\CheckoutRequest;
 use App\Services\BookingService;
+use App\Services\MidtransService;
+use App\Services\OrderStateMachine;
 use Core\Database\Connection;
 use Core\Http\Request;
 use Core\Http\Response;
@@ -108,6 +110,7 @@ class CheckoutController extends Controller
         $validated = $request->validated();
 
         $showtimeId = (int) $validated['showtime_id'];
+        $paymentMethod = strtolower((string) ($validated['payment_method'] ?? 'qris'));
         $seatIds = (array) $request->input('seat_ids', []);
 
         if (empty($seatIds)) {
@@ -138,7 +141,8 @@ class CheckoutController extends Controller
                 $showtimeId,
                 $seatIds,
                 $userId,
-                $customer
+                $customer,
+                $paymentMethod
             );
 
             return Response::json([
@@ -232,6 +236,55 @@ class CheckoutController extends Controller
             'order'   => $order,
             'payment' => $payment,
             'tickets' => $tickets,
+        ]);
+    }
+
+    /**
+     * Sinkronisasi & cek status pembayaran terkini langsung ke Midtrans Core API (/v2/{order_id}/status).
+     */
+    public function syncPaymentStatus(Request $request, string $orderNumber): Response
+    {
+        $pdo = Connection::getPdo();
+        $stmt = $pdo->prepare("SELECT id, order_number, status, total_amount, expires_at FROM orders WHERE order_number = ?");
+        $stmt->execute([$orderNumber]);
+        $order = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$order) {
+            return Response::json([
+                'status'  => 'error',
+                'message' => "Order '{$orderNumber}' tidak ditemukan.",
+            ], 404);
+        }
+
+        $currentStatus = strtoupper((string) $order['status']);
+
+        if ($currentStatus === 'UNPAID') {
+            $midtrans = new MidtransService();
+            $midtransStatus = $midtrans->getTransactionStatus($orderNumber);
+
+            if ($midtransStatus && !empty($midtransStatus['transaction_status'])) {
+                $txStatus = (string) $midtransStatus['transaction_status'];
+                $fraudStatus = isset($midtransStatus['fraud_status']) ? (string) $midtransStatus['fraud_status'] : null;
+
+                if (in_array($txStatus, ['settlement', 'capture', 'expire', 'cancel', 'deny'], true)) {
+                    $stateMachine = new OrderStateMachine();
+                    $syncResult = $stateMachine->processMidtransNotification(
+                        $orderNumber,
+                        $txStatus,
+                        $fraudStatus,
+                        $midtransStatus,
+                        $request->ip()
+                    );
+                    $currentStatus = strtoupper((string) ($syncResult['order_status'] ?? $currentStatus));
+                }
+            }
+        }
+
+        return Response::json([
+            'status'       => 'success',
+            'order_number' => $orderNumber,
+            'order_status' => $currentStatus,
+            'paid'         => $currentStatus === 'PAID',
         ]);
     }
 }

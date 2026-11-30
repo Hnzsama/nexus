@@ -36,6 +36,9 @@ Router::post('/api/checkout/create-transaction', [CheckoutController::class, 'cr
 Router::get('/api/orders/{orderNumber}', [CheckoutController::class, 'orderDetail'])
     ->name('api.orders.detail');
 
+Router::get('/api/orders/{orderNumber}/status', [CheckoutController::class, 'syncPaymentStatus'])
+    ->name('api.orders.status');
+
 // =========================================================================
 // 3. E-TIKET DIGITAL CUSTOMER
 // =========================================================================

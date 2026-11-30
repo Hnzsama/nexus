@@ -27,6 +27,7 @@ class CheckoutRequest extends FormRequest
     {
         return [
             'showtime_id'    => 'required|numeric',
+            'payment_method' => 'nullable|in:qris,bca,bri',
             'customer_name'  => 'required|min:3|max:100',
             'customer_email' => 'required|email',
             'customer_phone' => 'required|min:9|max:20',
@@ -42,6 +43,7 @@ class CheckoutRequest extends FormRequest
     {
         return [
             'showtime_id.required'    => 'ID Jadwal tayang (showtime_id) wajib disertakan.',
+            'payment_method.in'       => 'Metode pembayaran harus salah satu dari: qris, bca, atau bri.',
             'customer_name.required'  => 'Nama lengkap pemesan wajib diisi.',
             'customer_name.min'       => 'Nama pemesan minimal terdiri dari :min karakter.',
             'customer_email.required' => 'Alamat email wajib diisi untuk pengiriman e-ticket.',

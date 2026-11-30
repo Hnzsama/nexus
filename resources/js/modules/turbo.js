@@ -79,7 +79,9 @@ export class NexusTurboRouter {
         const navType = link.getAttribute('data-nav');
         const isActive =
           (navType === 'home' && path === '/') ||
-          (navType === 'users' && path.startsWith('/users'));
+          (navType === 'movies' && (path.startsWith('/movies') || path.startsWith('/showtimes'))) ||
+          (navType === 'tickets' && (path.startsWith('/tickets') || path.startsWith('/orders'))) ||
+          (navType === 'admin' && path.startsWith('/admin'));
 
         if (isActive) {
           link.className =

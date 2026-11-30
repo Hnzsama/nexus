@@ -19,11 +19,46 @@ body {
   background-color: #0b0f19;
   color: #f1f5f9;
   min-height: 100vh;
-  background-image: 
-    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.15), transparent),
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.16), transparent),
     radial-gradient(ellipse 60% 40% at 50% 100%, rgba(14, 165, 233, 0.08), transparent);
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Luxury Cinema Curved Screen Glow */
+.cinema-screen-arc {
+  height: 14px;
+  border-top: 3px solid rgba(129, 140, 248, 0.9);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background: linear-gradient(180deg, rgba(99, 102, 241, 0.35) 0%, rgba(56, 189, 248, 0.08) 55%, transparent 100%);
+  box-shadow: 0 -8px 28px rgba(99, 102, 241, 0.35);
+}
+
+/* Luxury E-Ticket Perforated Divider */
+.ticket-perforation {
+  position: relative;
+  border-top: 2px dashed rgba(148, 163, 184, 0.25);
+}
+
+.ticket-perforation::before,
+.ticket-perforation::after {
+  content: '';
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background-color: #0b0f19;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.ticket-perforation::before {
+  left: -11px;
+}
+
+.ticket-perforation::after {
+  right: -11px;
 }
 
 /* Custom scrollbar */
