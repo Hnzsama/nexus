@@ -571,22 +571,36 @@ class AdminDashboard {
     document.getElementById('movie-poster').value = posterVal;
     document.getElementById('movie-synopsis').value = movie ? movie.synopsis || '' : '';
 
-    const preview = document.getElementById('movie-poster-preview');
-    if (preview) {
-      if (posterVal) {
-        preview.src = posterVal;
-        preview.classList.remove('hidden');
-      } else {
-        preview.src = '';
-        preview.classList.add('hidden');
-      }
-    }
+    this.setMoviePosterPreview(posterVal, movie ? 'Poster saat ini' : 'Preview');
     const fileInput = document.getElementById('movie-poster-file');
     if (fileInput) fileInput.value = '';
     document.getElementById('poster-cropper-box')?.classList.add('hidden');
     this.cropState = null;
 
     document.getElementById('modal-admin-movie')?.showModal();
+  }
+
+  setMoviePosterPreview(url, badgeText = 'Preview') {
+    const preview = document.getElementById('movie-poster-preview');
+    const empty = document.getElementById('movie-poster-empty');
+    const badge = document.getElementById('movie-poster-badge');
+    if (!preview) return;
+
+    const cleanUrl = String(url || '').trim();
+    if (cleanUrl) {
+      preview.src = cleanUrl;
+      preview.classList.remove('hidden');
+      empty?.classList.add('hidden');
+      if (badge) {
+        badge.textContent = badgeText;
+        badge.classList.remove('hidden');
+      }
+    } else {
+      preview.src = '';
+      preview.classList.add('hidden');
+      empty?.classList.remove('hidden');
+      badge?.classList.add('hidden');
+    }
   }
 
   bindPosterCropper() {
@@ -602,13 +616,10 @@ class AdminDashboard {
 
     if (posterInput && previewImg) {
       posterInput.addEventListener('input', () => {
-        const val = posterInput.value.trim();
-        if (val) {
-          previewImg.src = val;
-          previewImg.classList.remove('hidden');
-        } else {
-          previewImg.classList.add('hidden');
-        }
+        this.setMoviePosterPreview(posterInput.value.trim(), 'Preview');
+      });
+      previewImg.addEventListener('error', () => {
+        this.setMoviePosterPreview('');
       });
     }
 
@@ -755,10 +766,7 @@ class AdminDashboard {
         }
 
         if (posterInput) posterInput.value = data.url;
-        if (previewImg) {
-          previewImg.src = data.url;
-          previewImg.classList.remove('hidden');
-        }
+        this.setMoviePosterPreview(data.url, 'Uploaded');
         cropBox.classList.add('hidden');
         fileInput.value = '';
         this.cropState = null;

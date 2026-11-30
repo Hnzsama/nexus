@@ -645,11 +645,19 @@ $adminConfig = [
                 </div>
                 <fieldset class="fieldset space-y-2">
                     <legend class="fieldset-legend text-xs">Poster Film (Upload + Crop 2:3 + WebP)</legend>
-                    <div class="flex items-center gap-2.5">
-                        <img id="movie-poster-preview" src="" alt="Preview Poster" class="w-12 h-18 object-cover rounded-lg border border-base-content/15 bg-base-300 hidden shrink-0" />
+                    <div class="flex items-start gap-3">
+                        <div class="relative w-20 aspect-[2/3] rounded-lg border border-base-content/15 bg-base-300 overflow-hidden shrink-0">
+                            <img id="movie-poster-preview" src="" alt="Preview Poster" class="w-full h-full object-cover hidden" />
+                            <div id="movie-poster-empty" class="w-full h-full flex flex-col items-center justify-center text-base-content/40 text-[10px] text-center p-1.5">
+                                <i data-lucide="image" class="w-5 h-5 mb-1 opacity-60"></i>
+                                <span>Tanpa Poster</span>
+                            </div>
+                            <span id="movie-poster-badge" class="hidden absolute bottom-1 inset-x-1 text-center text-[9px] font-mono bg-base-100/90 text-base-content rounded px-1 py-0.5 truncate shadow">Saat ini</span>
+                        </div>
                         <div class="flex-1 space-y-1.5 min-w-0">
                             <input type="text" name="poster_url" id="movie-poster" placeholder="https://... atau /storage/posters/..." class="input input-sm w-full bg-base-300/80 font-mono text-xs" />
                             <input type="file" id="movie-poster-file" accept="image/*" class="file-input file-input-bordered file-input-xs w-full bg-base-300/80" />
+                            <p class="text-[11px] text-base-content/50">Preview poster tampil di kiri. Upload file baru untuk mengganti &amp; crop 2:3.</p>
                         </div>
                     </div>
 
