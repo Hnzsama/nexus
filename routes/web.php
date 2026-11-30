@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Handlers\DocsHandler;
 use App\Handlers\HomeHandler;
+use App\Handlers\KioskController;
 use App\Handlers\PaymentWebhookController;
 use App\Handlers\Swagger\SwaggerController;
 use Core\Http\Request;
@@ -47,6 +48,10 @@ Router::get('/swagger/openapi.json', [SwaggerController::class, 'spec'])->name('
 // Webhook Notifikasi Midtrans Idempoten & Verifikasi SHA-512
 Router::post('/api/payment/webhook', [PaymentWebhookController::class, 'handle'])->name('api.payment.webhook');
 Router::post('/payment/webhook', [PaymentWebhookController::class, 'handle'])->name('payment.webhook');
+
+// Kiosk Simulasi Scan & Cetak Tiket Bioskop (Publik: bukan admin, bukan user)
+Router::get('/kiosk', [KioskController::class, 'index'])->name('kiosk.index');
+Router::post('/api/kiosk/scan', [KioskController::class, 'scanAndClaim'])->name('api.kiosk.scan');
 
 // =========================================================================
 // MODULAR ROUTE SUB-MODULES (Auth, Customer, Admin, & Web UI Pages)

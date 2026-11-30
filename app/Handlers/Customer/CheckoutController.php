@@ -259,8 +259,14 @@ class CheckoutController extends Controller
         $currentStatus = strtoupper((string) $order['status']);
 
         if ($currentStatus === 'UNPAID') {
+            $payMetaStmt = $pdo->prepare("SELECT raw_response_json FROM payments WHERE order_id = ? LIMIT 1");
+            $payMetaStmt->execute([(int) $order['id']]);
+            $rawPayJson = (string) ($payMetaStmt->fetchColumn() ?: '');
+            $payMeta = json_decode($rawPayJson, true) ?: [];
+            $midtransLookupId = (string) ($payMeta['midtrans_order_id'] ?? $orderNumber);
+
             $midtrans = new MidtransService();
-            $midtransStatus = $midtrans->getTransactionStatus($orderNumber);
+            $midtransStatus = $midtrans->getTransactionStatus($midtransLookupId);
 
             if ($midtransStatus && !empty($midtransStatus['transaction_status'])) {
                 $txStatus = (string) $midtransStatus['transaction_status'];
@@ -286,5 +292,43 @@ class CheckoutController extends Controller
             'order_status' => $currentStatus,
             'paid'         => $currentStatus === 'PAID',
         ]);
+    }
+
+    /**
+     * Ganti metode pembayaran (QRIS / BCA VA / BRI VA) untuk order UNPAID.
+     */
+    public function changePaymentMethod(Request $request, string $orderNumber): Response
+    {
+        $user = $request->user();
+        if (!$user || !isset($user->id)) {
+            return Response::json([
+                'status'  => 'error',
+                'message' => 'Unauthorized: Silakan login terlebih dahulu.',
+            ], 401);
+        }
+
+        $newMethod = strtolower(trim((string) $request->input('payment_method', '')));
+
+        try {
+            $result = $this->bookingService->changeOrderPaymentMethod(
+                $orderNumber,
+                (int) $user->id,
+                $newMethod
+            );
+
+            return Response::json([
+                'status'  => 'success',
+                'message' => 'Metode pembayaran berhasil diperbarui.',
+                'data'    => $result,
+            ], 200);
+        } catch (Throwable $e) {
+            $code = $e->getCode();
+            $statusCode = ($code >= 400 && $code < 600) ? (int) $code : 500;
+
+            return Response::json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], $statusCode);
+        }
     }
 }

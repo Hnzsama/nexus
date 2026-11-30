@@ -58,13 +58,14 @@ class OrderStateMachine
 
         try {
             // 1. Kunci baris order dengan Pessimistic Lock (SELECT ... FOR UPDATE)
+            $lookupOrderNumber = preg_replace('/-R[0-9A-F]{4}$/', '', $orderNumber) ?: $orderNumber;
             $orderSql = "SELECT * FROM orders WHERE order_number = ?";
             if ($driver !== 'sqlite') {
                 $orderSql .= " FOR UPDATE";
             }
 
             $orderStmt = $pdo->prepare($orderSql);
-            $orderStmt->execute([$orderNumber]);
+            $orderStmt->execute([$lookupOrderNumber]);
             $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$order) {

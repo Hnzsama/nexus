@@ -649,6 +649,19 @@ export class BookingEngine {
     if (totalEl) totalEl.textContent = formatRupiah(booking.total_amount ?? 0);
     if (viewOrderBtn) viewOrderBtn.setAttribute('href', `/orders/${encodeURIComponent(orderNumber)}`);
 
+    document.querySelectorAll('.btn-modal-switch-method').forEach((btn) => {
+      const m = btn.getAttribute('data-modal-switch-method');
+      btn.classList.toggle('btn-primary', m === channel);
+      btn.classList.toggle('btn-outline', m !== channel);
+      if (btn.dataset.bound !== '1') {
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          const targetMethod = btn.getAttribute('data-modal-switch-method');
+          if (targetMethod) this.switchPaymentMethod(targetMethod);
+        });
+      }
+    });
+
     const qrisPanel = document.getElementById('pay-qris-panel');
     const vaPanel = document.getElementById('pay-va-panel');
 
@@ -700,6 +713,47 @@ export class BookingEngine {
     this.modalPayment.showModal();
     initLucideIcons(this.modalPayment);
     this.startPaymentStatusPoller();
+  }
+
+  async switchPaymentMethod(newMethod) {
+    const orderNumber = this.activeBooking?.order_number;
+    if (!orderNumber || String(this.activeBooking?.payment_method || '').toLowerCase() === newMethod) {
+      return;
+    }
+
+    const buttons = document.querySelectorAll('.btn-modal-switch-method');
+    buttons.forEach((b) => {
+      b.disabled = true;
+    });
+
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(orderNumber)}/change-payment`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': getCsrfToken(),
+        },
+        body: JSON.stringify({ payment_method: newMethod }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status === 'error' || !data.data) {
+        showToast(data.message || 'Gagal mengganti metode pembayaran.', 'error');
+        return;
+      }
+
+      this.activeBooking = data.data;
+      this.openCustomPaymentModal(this.activeBooking);
+      showToast(`Metode pembayaran diubah ke ${newMethod.toUpperCase()}.`, 'success');
+    } catch {
+      showToast('Gangguan jaringan saat mengganti metode pembayaran.', 'error');
+    } finally {
+      buttons.forEach((b) => {
+        b.disabled = false;
+      });
+    }
   }
 
   startPaymentStatusPoller() {
@@ -907,6 +961,51 @@ function bindOrderDetailActions() {
       }
     });
   }
+
+  // Tombol ganti metode pembayaran pada halaman order-detail
+  document.querySelectorAll('.btn-order-switch-method').forEach((btn) => {
+    if (btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', async () => {
+      if (btn.classList.contains('btn-primary')) return;
+      const changeUrl = btn.dataset.changeUrl;
+      const method = btn.dataset.paymentMethod;
+      if (!changeUrl || !method) return;
+
+      const allBtns = document.querySelectorAll('.btn-order-switch-method');
+      allBtns.forEach((b) => {
+        b.disabled = true;
+      });
+
+      try {
+        const res = await fetch(changeUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': getCsrfToken(),
+          },
+          body: JSON.stringify({ payment_method: method }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.status === 'success') {
+          showToast(`Metode pembayaran diubah ke ${method.toUpperCase()}. Memuat ulang...`, 'success');
+          window.location.reload();
+        } else {
+          showToast(data.message || 'Gagal mengganti metode pembayaran.', 'error');
+          allBtns.forEach((b) => {
+            b.disabled = false;
+          });
+        }
+      } catch {
+        showToast('Gangguan jaringan saat mengganti metode pembayaran.', 'error');
+        allBtns.forEach((b) => {
+          b.disabled = false;
+        });
+      }
+    });
+  });
 }
 
 export function initBookingEngine() {

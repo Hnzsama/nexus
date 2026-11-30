@@ -42,17 +42,26 @@ $this->block('title', 'E-Tiket Digital Saya');
             </h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <?php foreach ($pendingOrders as $po): ?>
-                    <div class="alert alert-warning alert-soft justify-between shadow">
-                        <div class="space-y-0.5">
-                            <div class="font-bold text-sm"><?= htmlspecialchars((string) $po['movie_title']) ?></div>
-                            <div class="text-xs font-mono">
-                                <?= htmlspecialchars((string) $po['order_number']) ?> &bull; <?= (int) $po['total_seats'] ?> Kursi &bull;
-                                Rp <?= number_format((float) $po['total_amount'], 0, ',', '.') ?>
+                    <div class="card bg-base-200/90 border border-warning/40 shadow-lg hover:border-warning transition-colors">
+                        <div class="card-body p-4 flex-row items-center justify-between gap-3">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="badge badge-warning badge-xs font-mono font-bold">UNPAID</span>
+                                    <span class="badge badge-neutral badge-xs font-mono"><?= htmlspecialchars((string) $po['order_number']) ?></span>
+                                </div>
+                                <div class="font-bold text-sm text-base-content truncate">
+                                    <?= htmlspecialchars((string) $po['movie_title']) ?>
+                                </div>
+                                <div class="text-xs font-mono text-base-content/75">
+                                    <?= (int) $po['total_seats'] ?> Kursi &bull;
+                                    <span class="text-success font-bold">Rp <?= number_format((float) $po['total_amount'], 0, ',', '.') ?></span>
+                                </div>
                             </div>
+                            <a href="<?= route('cinema.order.detail', ['orderNumber' => $po['order_number']]) ?>" class="btn btn-warning btn-sm font-bold gap-1.5 shrink-0 shadow">
+                                <span>Lihat Order</span>
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </a>
                         </div>
-                        <a href="<?= route('cinema.order.detail', ['orderNumber' => $po['order_number']]) ?>" class="btn btn-warning btn-xs">
-                            Lihat Order
-                        </a>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -84,6 +93,11 @@ $this->block('title', 'E-Tiket Digital Saya');
                     $timeStr = date('H:i', $startTs);
                     $seatCode = (string) $ticket['row_label'] . (string) $ticket['seat_number'];
                     $checkin = strtoupper((string) ($ticket['checkin_status'] ?? 'UNCLAIMED'));
+                    $encryptedQr = \App\Services\TicketQrCryptoService::encryptTicketPayload(
+                        (string) $ticket['ticket_code'],
+                        (string) $ticket['qr_token'],
+                        (int) ($ticket['ticket_id'] ?? 0)
+                    );
                 ?>
                 <div class="card bg-gradient-to-br from-base-200 via-base-200 to-base-300 border border-primary/25 shadow-xl overflow-hidden">
                     <div class="card-body p-5 sm:p-6 space-y-4">
@@ -140,12 +154,12 @@ $this->block('title', 'E-Tiket Digital Saya');
                             </a>
                         </div>
 
-                        <div class="p-1.5 bg-white rounded-xl shrink-0">
+                        <div class="p-2 bg-white rounded-xl shrink-0 shadow-inner">
                             <canvas
-                                width="80"
-                                height="80"
-                                data-qr-value="<?= htmlspecialchars((string) $ticket['qr_token']) ?>"
-                                class="block w-20 h-20"
+                                width="112"
+                                height="112"
+                                data-qr-value="<?= htmlspecialchars($encryptedQr) ?>"
+                                class="block w-24 h-24"
                                 aria-label="QR Code Tiket <?= htmlspecialchars((string) $ticket['ticket_code']) ?>"
                             ></canvas>
                         </div>

@@ -472,6 +472,16 @@ $bookingConfig = [
                 </div>
             </div>
 
+            <!-- Opsi Ganti Metode Pembayaran -->
+            <div class="flex items-center justify-between gap-2 bg-base-300/60 px-3 py-2 rounded-xl border border-base-content/10">
+                <span class="text-[11px] font-semibold text-base-content/70">Ganti Metode:</span>
+                <div class="join">
+                    <button type="button" data-modal-switch-method="qris" class="btn btn-xs join-item btn-modal-switch-method btn-outline">QRIS</button>
+                    <button type="button" data-modal-switch-method="bca" class="btn btn-xs join-item btn-modal-switch-method btn-outline">BCA VA</button>
+                    <button type="button" data-modal-switch-method="bri" class="btn btn-xs join-item btn-modal-switch-method btn-outline">BRI VA</button>
+                </div>
+            </div>
+
             <!-- Panel QRIS Dinamis -->
             <div id="pay-qris-panel" class="hidden space-y-3 text-center">
                 <div class="inline-flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg mx-auto">

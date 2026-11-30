@@ -111,6 +111,25 @@ $vaBank = strtoupper((string) ($paymentMeta['bank'] ?? $channel));
                                 <span>Simulasi Bayar Lunas (Mode Mock)</span>
                             </button>
                         <?php endif; ?>
+
+                        <div class="pt-1 space-y-1.5">
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-base-content/60">
+                                Ganti Metode Pembayaran
+                            </div>
+                            <div class="join w-full grid grid-cols-3" id="order-switch-payment-group">
+                                <?php foreach (['qris' => 'QRIS', 'bca' => 'BCA VA', 'bri' => 'BRI VA'] as $mKey => $mLabel): ?>
+                                    <button
+                                        type="button"
+                                        data-payment-method="<?= $mKey ?>"
+                                        data-order-number="<?= htmlspecialchars((string) $order['order_number']) ?>"
+                                        data-change-url="<?= route('api.orders.change_payment', ['orderNumber' => $order['order_number']]) ?>"
+                                        class="btn btn-xs join-item btn-order-switch-method <?= $channel === $mKey ? 'btn-primary' : 'btn-outline border-base-content/20' ?>"
+                                    >
+                                        <?= $mLabel ?>
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="lg:col-span-7">
@@ -284,11 +303,18 @@ $vaBank = strtoupper((string) ($paymentMeta['bank'] ?? $channel));
                                 </div>
                             </div>
 
+                            <?php
+                                $encryptedQr = \App\Services\TicketQrCryptoService::encryptTicketPayload(
+                                    (string) $ticket['ticket_code'],
+                                    (string) $ticket['qr_token'],
+                                    (int) ($ticket['ticket_id'] ?? 0)
+                                );
+                            ?>
                             <div class="p-2 bg-white rounded-xl shadow-inner shrink-0">
                                 <canvas
-                                    width="96"
-                                    height="96"
-                                    data-qr-value="<?= htmlspecialchars((string) $ticket['qr_token']) ?>"
+                                    width="112"
+                                    height="112"
+                                    data-qr-value="<?= htmlspecialchars($encryptedQr) ?>"
                                     class="block w-24 h-24"
                                     aria-label="QR Code Tiket <?= htmlspecialchars((string) $ticket['ticket_code']) ?>"
                                 ></canvas>

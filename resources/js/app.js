@@ -12,6 +12,8 @@ import { initBookingEngine } from './modules/booking-engine.js';
 import { initTicketQrCodes } from './modules/ticket-qr.js';
 import { initAdminDashboard } from './modules/admin.js';
 
+import { initKioskScanner } from './modules/kiosk-scanner.js';
+
 function bootApplication() {
   initLucideIcons();
   initTurboRouter();
@@ -20,6 +22,7 @@ function bootApplication() {
   initBookingEngine();
   initTicketQrCodes();
   initAdminDashboard();
+  initKioskScanner();
 
   initHmrListener(() => {
     initLucideIcons();
@@ -39,6 +42,7 @@ document.addEventListener('nexus:navigated', (e) => {
   initBookingEngine();
   initTicketQrCodes();
   initAdminDashboard();
+  initKioskScanner();
 });
 
 export { initLucideIcons } from './modules/icons.js';
@@ -49,4 +53,5 @@ export { initAuthModule } from './modules/auth.js';
 export { initBookingEngine, BookingEngine } from './modules/booking-engine.js';
 export { initTicketQrCodes, renderQrToCanvas } from './modules/ticket-qr.js';
 export { initAdminDashboard } from './modules/admin.js';
+export { initKioskScanner } from './modules/kiosk-scanner.js';
 export { showToast } from './modules/toast.js';

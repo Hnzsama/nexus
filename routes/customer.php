@@ -39,6 +39,10 @@ Router::get('/api/orders/{orderNumber}', [CheckoutController::class, 'orderDetai
 Router::get('/api/orders/{orderNumber}/status', [CheckoutController::class, 'syncPaymentStatus'])
     ->name('api.orders.status');
 
+Router::post('/api/orders/{orderNumber}/change-payment', [CheckoutController::class, 'changePaymentMethod'])
+    ->middleware(AuthMiddleware::class)
+    ->name('api.orders.change_payment');
+
 // =========================================================================
 // 3. E-TIKET DIGITAL CUSTOMER
 // =========================================================================

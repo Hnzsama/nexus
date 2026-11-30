@@ -437,4 +437,194 @@ class BookingService
             'expired_orders' => $expiredCount,
         ];
     }
+
+    /**
+     * Ganti metode pembayaran (QRIS / BCA VA / BRI VA) untuk order UNPAID yang belum kedaluwarsa.
+     *
+     * @return array<string, mixed>
+     * @throws Exception
+     */
+    public function changeOrderPaymentMethod(string $orderNumber, int $userId, string $newMethod): array
+    {
+        $channel = strtolower(trim($newMethod));
+        if (!in_array($channel, [MidtransService::METHOD_QRIS, MidtransService::METHOD_BCA, MidtransService::METHOD_BRI], true)) {
+            throw new Exception("Metode pembayaran tidak valid. Pilih qris, bca, atau bri.", 422);
+        }
+
+        $pdo = Connection::getPdo();
+        $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $pdo->beginTransaction();
+
+        try {
+            $orderSql = "SELECT * FROM orders WHERE order_number = ?";
+            if ($driver !== 'sqlite') {
+                $orderSql .= " FOR UPDATE";
+            }
+            $orderStmt = $pdo->prepare($orderSql);
+            $orderStmt->execute([$orderNumber]);
+            $order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$order) {
+                $pdo->rollBack();
+                throw new Exception("Order tidak ditemukan.", 404);
+            }
+            if ((int) $order['user_id'] !== $userId) {
+                $pdo->rollBack();
+                throw new Exception("Anda tidak memiliki akses ke order ini.", 403);
+            }
+            if (strtoupper((string) $order['status']) !== 'UNPAID') {
+                $pdo->rollBack();
+                throw new Exception("Metode pembayaran hanya dapat diubah untuk order berstatus UNPAID.", 422);
+            }
+            if (strtotime((string) $order['expires_at']) <= time()) {
+                $pdo->rollBack();
+                throw new Exception("Waktu pembayaran untuk order ini telah habis.", 410);
+            }
+
+            $orderId = (int) $order['id'];
+
+            // Ambil item kursi & harga dasar
+            $itemsStmt = $pdo->prepare("
+                SELECT oi.seat_id, oi.price, s.row_label, s.seat_number
+                FROM order_items oi
+                JOIN seats s ON s.id = oi.seat_id
+                WHERE oi.order_id = ?
+                ORDER BY oi.id ASC
+            ");
+            $itemsStmt->execute([$orderId]);
+            $items = $itemsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if (empty($items)) {
+                $pdo->rollBack();
+                throw new Exception("Rincian kursi order tidak ditemukan.", 404);
+            }
+
+            $subtotal = 0.0;
+            $itemDetails = [];
+            foreach ($items as $it) {
+                $price = (float) $it['price'];
+                $subtotal += $price;
+                $itemDetails[] = [
+                    'id'       => (string) $it['seat_id'],
+                    'price'    => $price,
+                    'quantity' => 1,
+                    'name'     => 'Kursi ' . $it['row_label'] . $it['seat_number'],
+                ];
+            }
+
+            $feeCalc = MidtransService::calculateAdminFee($subtotal, $channel);
+            $paymentChannel = $feeCalc['payment_method'];
+            $adminFee = $feeCalc['admin_fee'];
+            $totalAmount = $feeCalc['total_amount'];
+
+            if ($adminFee > 0) {
+                $feeLabel = $paymentChannel === MidtransService::METHOD_QRIS
+                    ? 'Biaya Admin QRIS (0.7%)'
+                    : 'Biaya Admin ' . strtoupper($paymentChannel) . ' VA';
+                $itemDetails[] = [
+                    'id'       => 'ADMIN-FEE',
+                    'price'    => $adminFee,
+                    'quantity' => 1,
+                    'name'     => $feeLabel,
+                ];
+            }
+
+            // Ambil info user untuk customer_details Midtrans
+            $userStmt = $pdo->prepare("SELECT name, email, phone FROM users WHERE id = ? LIMIT 1");
+            $userStmt->execute([$userId]);
+            $userRow = $userStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $customer = [
+                'name'  => (string) ($userRow['name'] ?? 'Customer Nexus'),
+                'email' => (string) ($userRow['email'] ?? 'customer@nexus.local'),
+                'phone' => (string) ($userRow['phone'] ?: '081234567890'),
+            ];
+
+            // Gunakan order_id unik untuk charge ulang di Midtrans Core API
+            $midtransOrderId = $orderNumber . '-R' . strtoupper(bin2hex(random_bytes(2)));
+            $midtrans = new MidtransService();
+            $chargeResult = $midtrans->chargeCoreTransaction($paymentChannel, $midtransOrderId, $totalAmount, $itemDetails, $customer);
+
+            $nowStr = date('Y-m-d H:i:s');
+            $updateOrder = $pdo->prepare("UPDATE orders SET total_amount = ?, updated_at = ? WHERE id = ?");
+            $updateOrder->execute([$totalAmount, $nowStr, $orderId]);
+
+            $storedPaymentMeta = [
+                'channel'           => $paymentChannel,
+                'midtrans_order_id' => $midtransOrderId,
+                'subtotal'          => $subtotal,
+                'admin_fee'         => $adminFee,
+                'total_amount'      => $totalAmount,
+                'qr_string'         => $chargeResult['qr_string'],
+                'qr_url'            => $chargeResult['qr_url'],
+                'va_number'         => $chargeResult['va_number'],
+                'bank'              => $chargeResult['bank'],
+                'expiry_time'       => $chargeResult['expiry_time'],
+                'midtrans_raw'      => $chargeResult['raw_response'],
+            ];
+
+            $existingPayStmt = $pdo->prepare("SELECT id FROM payments WHERE order_id = ? LIMIT 1");
+            $existingPayStmt->execute([$orderId]);
+            $existingPayId = $existingPayStmt->fetchColumn();
+
+            $metaJson = json_encode($storedPaymentMeta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if ($existingPayId) {
+                $payUpdate = $pdo->prepare("
+                    UPDATE payments
+                    SET payment_type = ?, transaction_status = ?, midtrans_transaction_id = ?, gross_amount = ?, raw_response_json = ?, updated_at = ?
+                    WHERE id = ?
+                ");
+                $payUpdate->execute([
+                    $chargeResult['payment_type'],
+                    $chargeResult['transaction_status'],
+                    $chargeResult['midtrans_transaction_id'],
+                    $totalAmount,
+                    $metaJson,
+                    $nowStr,
+                    (int) $existingPayId,
+                ]);
+            } else {
+                $payInsert = $pdo->prepare("
+                    INSERT INTO payments (order_id, snap_token, payment_type, transaction_status, midtrans_transaction_id, gross_amount, raw_response_json, created_at, updated_at)
+                    VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)
+                ");
+                $payInsert->execute([
+                    $orderId,
+                    $chargeResult['payment_type'],
+                    $chargeResult['transaction_status'],
+                    $chargeResult['midtrans_transaction_id'],
+                    $totalAmount,
+                    $metaJson,
+                    $nowStr,
+                    $nowStr,
+                ]);
+            }
+
+            $pdo->commit();
+
+            $remainingSeconds = max(0, strtotime((string) $order['expires_at']) - time());
+
+            return [
+                'order_number'        => $orderNumber,
+                'payment_method'      => $paymentChannel,
+                'subtotal'            => $subtotal,
+                'admin_fee'           => $adminFee,
+                'total_amount'        => $totalAmount,
+                'expires_at'          => (string) $order['expires_at'],
+                'expires_in_seconds'  => $remainingSeconds,
+                'payment_instruction' => [
+                    'channel'     => $paymentChannel,
+                    'qr_string'   => $chargeResult['qr_string'],
+                    'qr_url'      => $chargeResult['qr_url'],
+                    'va_number'   => $chargeResult['va_number'],
+                    'bank'        => $chargeResult['bank'],
+                    'expiry_time' => $chargeResult['expiry_time'],
+                ],
+            ];
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
 }
