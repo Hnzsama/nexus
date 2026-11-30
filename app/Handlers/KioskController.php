@@ -6,6 +6,7 @@ namespace App\Handlers;
 
 use App\Services\TicketQrCryptoService;
 use Core\Database\Connection;
+use Core\Http\Controller;
 use Core\Http\Request;
 use Core\Http\Response;
 use PDO;
@@ -17,15 +18,13 @@ use PDO;
  * Menggunakan kamera perangkat untuk memindai QR terenkripsi pada e-tiket digital,
  * memvalidasi keaslian tiket, mencatat status CHECKED_IN, dan mencetak tiket fisik.
  */
-class KioskController
+class KioskController extends Controller
 {
     public function index(Request $request): Response
     {
-        return Response::html(
-            view('pages/kiosk/scanner', [
-                'scanApiUrl' => route('api.kiosk.scan'),
-            ])
-        );
+        return $this->view('pages/kiosk/scanner', [
+            'scanApiUrl' => route('api.kiosk.scan'),
+        ]);
     }
 
     public function scanAndClaim(Request $request): Response
