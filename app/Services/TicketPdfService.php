@@ -13,8 +13,8 @@ use Dompdf\Options;
 /**
  * Class TicketPdfService
  *
- * Menghasilkan file PDF tiket bioskop ukuran presisi thermal 80mm x 145mm
- * (1 tiket = 1 halaman penuh, tanpa header/timestamp/URL browser).
+ * Menghasilkan file PDF tiket bioskop ukuran presisi thermal 80mm x 125mm
+ * (1 tiket = 1 halaman penuh, bercorak midnight-indigo, tanpa header/timestamp/URL browser).
  */
 class TicketPdfService
 {
@@ -31,6 +31,14 @@ class TicketPdfService
             'imageBase64'     => true,
         ]);
         $qrGenerator = new QRCode($qrOptions);
+
+        // Corak geometris halus (diagonal lines + dot matrix) untuk background tiket
+        $patternSvg = base64_encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">'
+            . '<path d="M0 24L24 0M-6 6L6 -6M18 30L30 18" stroke="#6366f1" stroke-width="0.6" stroke-opacity="0.16"/>'
+            . '<circle cx="12" cy="12" r="0.9" fill="#38bdf8" fill-opacity="0.18"/>'
+            . '</svg>'
+        );
 
         $total = count($tickets);
         $pagesHtml = '';
@@ -59,67 +67,72 @@ class TicketPdfService
 
             $pagesHtml .= <<<HTML
             <div class="ticket-page" style="{$breakStyle}">
-                <table class="header-table" width="100%" cellspacing="0" cellpadding="0">
-                    <tr>
-                        <td valign="top">
-                            <div class="brand">NEXUS CINEMA</div>
-                            <div class="cinema">{$cinemaName} ({$cinemaCity})</div>
-                        </td>
-                        <td align="right" valign="top">
-                            <span class="badge-studio">{$studioType}</span>
-                            <div class="page-counter">TIKET {$pageNum}/{$total}</div>
-                        </td>
-                    </tr>
-                </table>
-
-                <div class="movie-section">
-                    <div class="label">JUDUL FILM</div>
-                    <div class="movie-title">{$movieTitle}</div>
-                    <div class="movie-meta">{$ageRating} &bull; {$duration} MENIT</div>
-                </div>
-
-                <table class="info-box" width="100%" cellspacing="0" cellpadding="0">
-                    <tr>
-                        <td width="35%" valign="top">
-                            <div class="box-label">TANGGAL</div>
-                            <div class="box-val">{$showDate}</div>
-                        </td>
-                        <td width="35%" valign="top">
-                            <div class="box-label">JAM</div>
-                            <div class="box-val">{$showTime}</div>
-                        </td>
-                        <td width="30%" align="right" valign="top">
-                            <div class="box-label">KURSI</div>
-                            <div class="seat-big">{$seatCode}</div>
-                        </td>
-                    </tr>
-                </table>
-
-                <div class="dashed-divider"></div>
-
-                <table class="qr-table" width="100%" cellspacing="0" cellpadding="0">
-                    <tr>
-                        <td valign="middle" style="padding-right: 6pt;">
-                            <div class="studio-name">{$studioName}</div>
-                            <div class="seat-type">{$seatType}</div>
-                            <div class="ticket-code">{$ticketCode}</div>
-                            <div class="order-no">{$orderNo}</div>
-                        </td>
-                        <td width="82pt" align="right" valign="middle">
-                            <div class="qr-frame">
-                                <img src="{$qrDataUri}" width="74pt" height="74pt" alt="QR" />
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-
-                <div class="footer-bar">
-                    <table width="100%" cellspacing="0" cellpadding="0">
+                <div class="accent-bar"></div>
+                <div class="ticket-inner">
+                    <table class="header-table" width="100%" cellspacing="0" cellpadding="0">
                         <tr>
-                            <td class="footer-left">STATUS: <strong>{$status}</strong></td>
-                            <td class="footer-right" align="right">GATE PASS</td>
+                            <td valign="top">
+                                <div class="brand">NEXUS <span class="brand-accent">CINEMA</span></div>
+                                <div class="cinema">{$cinemaName} ({$cinemaCity})</div>
+                            </td>
+                            <td align="right" valign="top">
+                                <span class="badge-studio">{$studioType}</span>
+                                <div class="page-counter">TIKET {$pageNum}/{$total}</div>
+                            </td>
                         </tr>
                     </table>
+
+                    <div class="movie-section">
+                        <div class="label">JUDUL FILM</div>
+                        <div class="movie-title">{$movieTitle}</div>
+                        <div class="movie-meta">{$ageRating} &bull; {$duration} MENIT</div>
+                    </div>
+
+                    <div class="info-card">
+                        <table width="100%" cellspacing="0" cellpadding="0">
+                            <tr>
+                                <td class="info-cell" width="36%" valign="top">
+                                    <div class="box-label">TANGGAL</div>
+                                    <div class="box-val">{$showDate}</div>
+                                </td>
+                                <td class="info-cell" width="34%" valign="top">
+                                    <div class="box-label">JAM</div>
+                                    <div class="box-val-accent">{$showTime}</div>
+                                </td>
+                                <td class="info-cell" width="30%" align="right" valign="top">
+                                    <div class="box-label">KURSI</div>
+                                    <div class="seat-big">{$seatCode}</div>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <div class="dashed-divider"></div>
+
+                    <table class="qr-table" width="100%" cellspacing="0" cellpadding="0">
+                        <tr>
+                            <td valign="middle" style="padding-right: 8pt;">
+                                <div class="studio-name">{$studioName}</div>
+                                <div class="seat-type">{$seatType}</div>
+                                <div class="ticket-code">{$ticketCode}</div>
+                                <div class="order-no">{$orderNo}</div>
+                            </td>
+                            <td width="82pt" align="right" valign="middle">
+                                <div class="qr-frame">
+                                    <img src="{$qrDataUri}" width="72pt" height="72pt" alt="QR" />
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div class="footer-bar">
+                        <table width="100%" cellspacing="0" cellpadding="0">
+                            <tr>
+                                <td class="footer-left">STATUS: <span class="status-ok">{$status}</span></td>
+                                <td class="footer-right" align="right">VIP GATE PASS</td>
+                            </tr>
+                        </table>
+                    </div>
                 </div>
             </div>
 HTML;
@@ -132,116 +145,137 @@ HTML;
     <meta charset="UTF-8">
     <style>
         @page {
-            margin: 12pt 12pt 10pt 12pt;
+            margin: 0;
         }
         body {
             margin: 0;
             padding: 0;
             font-family: 'DejaVu Sans', sans-serif;
-            color: #0f172a;
-            background: #ffffff;
+            color: #f8fafc;
+            background-color: #0b1120;
+            background-image: url("data:image/svg+xml;base64,{$patternSvg}");
         }
         .ticket-page {
             width: 100%;
             margin: 0;
             padding: 0;
         }
+        .accent-bar {
+            height: 4pt;
+            width: 100%;
+            background-color: #6366f1;
+        }
+        .ticket-inner {
+            padding: 12pt 13pt 11pt 13pt;
+        }
         .header-table {
-            border-bottom: 1.8pt solid #0f172a;
+            border-bottom: 1pt solid #334155;
             padding-bottom: 8pt;
-            margin-bottom: 11pt;
+            margin-bottom: 10pt;
         }
         .brand {
             font-size: 13pt;
             font-weight: bold;
-            letter-spacing: 0.4pt;
-            color: #0f172a;
+            letter-spacing: 0.5pt;
+            color: #ffffff;
+        }
+        .brand-accent {
+            color: #818cf8;
         }
         .cinema {
             font-size: 7.5pt;
-            color: #475569;
+            color: #94a3b8;
             margin-top: 2pt;
         }
         .badge-studio {
             display: inline-block;
-            background: #0f172a;
+            background-color: #4f46e5;
             color: #ffffff;
             font-size: 7.5pt;
             font-weight: bold;
-            padding: 2pt 6pt;
+            padding: 2.5pt 7pt;
             border-radius: 3pt;
         }
         .page-counter {
             font-size: 7pt;
-            color: #64748b;
+            color: #94a3b8;
             margin-top: 3pt;
         }
         .movie-section {
-            margin-bottom: 11pt;
+            margin-bottom: 10pt;
         }
         .label {
             font-size: 6.5pt;
-            color: #64748b;
-            letter-spacing: 0.6pt;
+            color: #818cf8;
+            letter-spacing: 0.7pt;
+            font-weight: bold;
             margin-bottom: 2pt;
         }
         .movie-title {
             font-size: 12pt;
             font-weight: bold;
             line-height: 1.25;
-            color: #0f172a;
+            color: #ffffff;
         }
         .movie-meta {
             font-size: 7.5pt;
-            color: #475569;
+            color: #cbd5e1;
             margin-top: 3pt;
         }
-        .info-box {
-            background: #f1f5f9;
-            border: 0.8pt solid #cbd5e1;
-            border-radius: 6pt;
+        .info-card {
+            background-color: #162033;
+            border: 1pt solid #334155;
+            border-radius: 7pt;
+            margin-bottom: 11pt;
+        }
+        .info-cell {
             padding: 8pt 9pt;
-            margin-bottom: 12pt;
         }
         .box-label {
             font-size: 6.5pt;
-            color: #64748b;
-            letter-spacing: 0.4pt;
+            color: #94a3b8;
+            letter-spacing: 0.5pt;
         }
         .box-val {
             font-size: 8.5pt;
             font-weight: bold;
-            color: #0f172a;
-            margin-top: 2pt;
+            color: #f8fafc;
+            margin-top: 3pt;
+        }
+        .box-val-accent {
+            font-size: 8.5pt;
+            font-weight: bold;
+            color: #38bdf8;
+            margin-top: 3pt;
         }
         .seat-big {
             font-size: 16pt;
             font-weight: bold;
-            color: #0f172a;
+            color: #34d399;
             line-height: 1;
             margin-top: 2pt;
         }
         .dashed-divider {
-            border-top: 1pt dashed #94a3b8;
-            margin-bottom: 11pt;
+            border-top: 1pt dashed #475569;
+            margin-bottom: 10pt;
         }
         .qr-table {
-            margin-bottom: 12pt;
+            margin-bottom: 11pt;
         }
         .studio-name {
             font-size: 9pt;
             font-weight: bold;
-            color: #0f172a;
+            color: #ffffff;
         }
         .seat-type {
             font-size: 7.5pt;
-            color: #475569;
+            color: #94a3b8;
             margin-top: 2pt;
         }
         .ticket-code {
             font-size: 8pt;
             font-weight: bold;
-            color: #0f172a;
+            color: #38bdf8;
             margin-top: 7pt;
         }
         .order-no {
@@ -251,16 +285,24 @@ HTML;
         }
         .qr-frame {
             display: inline-block;
-            padding: 3pt;
-            border: 0.8pt solid #cbd5e1;
-            border-radius: 4pt;
-            background: #ffffff;
+            padding: 4pt;
+            border: 1pt solid #334155;
+            border-radius: 5pt;
+            background-color: #ffffff;
         }
         .footer-bar {
-            border-top: 1pt dashed #94a3b8;
+            border-top: 1pt dashed #475569;
             padding-top: 7pt;
             font-size: 7pt;
-            color: #475569;
+            color: #94a3b8;
+        }
+        .status-ok {
+            color: #34d399;
+            font-weight: bold;
+        }
+        .footer-right {
+            color: #818cf8;
+            font-weight: bold;
         }
     </style>
 </head>
