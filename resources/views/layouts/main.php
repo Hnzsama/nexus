@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark" class="dark" style="background-color: #0b0f19; color-scheme: dark;">
+<html lang="id" data-theme="dark" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -57,12 +57,29 @@
     <meta name="theme-color" content="#0b0f19">
     <meta name="msapplication-TileColor" content="#0b0f19">
 
+    <!-- Anti-flash: apply saved theme BEFORE first paint -->
+    <script>
+        (function(){
+            var t = localStorage.getItem('nx-theme') || 'dark';
+            var h = document.documentElement;
+            h.setAttribute('data-theme', t);
+            if (t === 'dark') { h.classList.add('dark'); h.style.colorScheme = 'dark'; }
+            else { h.classList.remove('dark'); h.style.colorScheme = 'light'; }
+        })();
+    </script>
+
     <!-- Critical Dark Shield & Smooth View Transitions to Prevent White Flashbang (FOUC) -->
     <style>
         :root { color-scheme: dark; }
         html, body {
             background-color: #0b0f19 !important;
             color: #f1f5f9;
+        }
+        [data-theme="light"] html,
+        html[data-theme="light"],
+        html[data-theme="light"] body {
+            background-color: #f8fafc !important;
+            color: #0f172a;
         }
         #nexus-progress-bar {
             position: fixed;
@@ -97,7 +114,7 @@
 
     <?= $this->yield('head') ?>
 </head>
-<body class="min-h-screen flex flex-col font-sans antialiased text-slate-100" style="background-color: #0b0f19;">
+<body class="min-h-screen flex flex-col font-sans antialiased text-slate-100">
     <div id="nexus-progress-bar"></div>
 
     <?php
@@ -177,6 +194,13 @@
         </div>
 
         <div class="navbar-end gap-2 sm:gap-3">
+            <!-- Theme Toggle -->
+            <button type="button" data-theme-toggle
+                class="btn btn-ghost btn-sm btn-square"
+                title="Ganti tema">
+                <i data-lucide="sun" data-theme-icon="sun" class="w-4 h-4"></i>
+                <i data-lucide="moon" data-theme-icon="moon" class="w-4 h-4 hidden"></i>
+            </button>
             <?php if ($isLoggedIn): ?>
                 <div class="dropdown dropdown-end">
                     <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2 px-2 border border-base-content/10 bg-base-200/70 hover:bg-base-200">

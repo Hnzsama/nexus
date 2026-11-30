@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="dark" class="dark" style="background-color: #090d16; color-scheme: dark;">
+<html lang="id" data-theme="dark" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,9 +18,24 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <meta name="theme-color" content="#090d16">
 
+    <!-- Anti-flash: apply saved theme BEFORE first paint -->
+    <script>
+        (function(){
+            var t = localStorage.getItem('nx-theme') || 'dark';
+            var h = document.documentElement;
+            h.setAttribute('data-theme', t);
+            if (t === 'dark') { h.classList.add('dark'); h.style.colorScheme = 'dark'; }
+            else { h.classList.remove('dark'); h.style.colorScheme = 'light'; }
+        })();
+    </script>
+
     <style>
         :root { color-scheme: dark; }
         html, body { background-color: #090d16 !important; color: #f1f5f9; }
+        html[data-theme="light"], html[data-theme="light"] body {
+            background-color: #f1f5f9 !important;
+            color: #0f172a;
+        }
         #nexus-progress-bar {
             position: fixed; top: 0; left: 0; height: 3px; width: 0%;
             background: linear-gradient(90deg, #6366f1, #38bdf8, #818cf8);
@@ -36,7 +51,7 @@
     <?= vite(['resources/css/app.css', 'resources/js/app.js']) ?>
     <?= $this->yield('head') ?>
 </head>
-<body class="min-h-screen font-sans antialiased text-slate-100" style="background-color: #090d16;">
+<body class="min-h-screen font-sans antialiased text-slate-100">
     <div id="nexus-progress-bar"></div>
 
     <?php
@@ -82,6 +97,13 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
                         LIVE
                     </span>
+                    <!-- Theme Toggle -->
+                    <button type="button" data-theme-toggle
+                        class="btn btn-ghost btn-xs sm:btn-sm btn-square"
+                        title="Ganti tema">
+                        <i data-lucide="sun" data-theme-icon="sun" class="w-4 h-4"></i>
+                        <i data-lucide="moon" data-theme-icon="moon" class="w-4 h-4 hidden"></i>
+                    </button>
                     <a href="<?= route('kiosk.index') ?>" data-native class="btn btn-ghost btn-xs sm:btn-sm gap-1.5" title="Buka Simulasi Kiosk">
                         <i data-lucide="scan-line" class="w-4 h-4 text-primary"></i>
                         <span class="hidden sm:inline text-xs">Kiosk</span>
