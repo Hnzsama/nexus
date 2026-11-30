@@ -67,62 +67,6 @@ $bookingConfig = [
         </ul>
     </div>
 
-    <!-- Showtime Summary Header -->
-    <div class="card bg-base-200/70 border border-base-content/10 shadow-lg">
-        <div class="card-body p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="flex items-start sm:items-center gap-4">
-                <?php if (!empty($showtime['poster_url'])): ?>
-                    <div class="avatar shrink-0">
-                        <div class="w-16 h-22 rounded-xl border border-base-content/10 shadow-md">
-                            <img src="<?= htmlspecialchars((string) $showtime['poster_url']) ?>" alt="<?= htmlspecialchars((string) $showtime['movie_title']) ?>" />
-                        </div>
-                    </div>
-                <?php endif; ?>
-                <div class="space-y-1.5">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="badge badge-primary font-mono text-xs"><?= htmlspecialchars((string) $showtime['studio_type']) ?></span>
-                        <span class="badge badge-neutral font-mono text-xs"><?= htmlspecialchars((string) ($showtime['age_rating'] ?? '13+')) ?></span>
-                        <span class="text-xs font-mono text-success font-bold">
-                            Rp <?= number_format((float) $showtime['base_price'], 0, ',', '.') ?> / kursi
-                        </span>
-                    </div>
-                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
-                        <?= htmlspecialchars((string) $showtime['movie_title']) ?>
-                    </h1>
-                    <p class="text-xs sm:text-sm text-base-content/70 flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span class="inline-flex items-center gap-1">
-                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-primary"></i>
-                            <?= htmlspecialchars((string) $showtime['cinema_name']) ?> (<?= htmlspecialchars((string) $showtime['city']) ?>)
-                        </span>
-                        <span class="inline-flex items-center gap-1">
-                            <i data-lucide="tv" class="w-3.5 h-3.5 text-accent"></i>
-                            <?= htmlspecialchars((string) $showtime['studio_name']) ?>
-                        </span>
-                        <span class="inline-flex items-center gap-1 font-mono">
-                            <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-secondary"></i>
-                            <?= htmlspecialchars($dateFormatted) ?> &bull; <?= htmlspecialchars($timeFormatted) ?> WIB
-                        </span>
-                    </p>
-                </div>
-            </div>
-
-            <!-- Live Seat Stats -->
-            <div class="stats stats-horizontal bg-base-300/70 border border-base-content/10 shadow w-full lg:w-auto">
-                <div class="stat py-2.5 px-4">
-                    <div class="stat-title text-[11px]">Tersedia</div>
-                    <div class="stat-value text-lg font-mono text-success" id="stat-available"><?= (int) $summary['available'] ?></div>
-                </div>
-                <div class="stat py-2.5 px-4">
-                    <div class="stat-title text-[11px]">Di-hold</div>
-                    <div class="stat-value text-lg font-mono text-warning" id="stat-held"><?= (int) $summary['held'] ?></div>
-                </div>
-                <div class="stat py-2.5 px-4">
-                    <div class="stat-title text-[11px]">Terjual</div>
-                    <div class="stat-value text-lg font-mono text-error" id="stat-booked"><?= (int) $summary['booked'] ?></div>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- Synchronized Countdown Timer Alert (Muncul setelah hold dibuat / aktif) -->
     <div id="countdown-container" role="alert" class="alert alert-warning shadow-xl hidden">
