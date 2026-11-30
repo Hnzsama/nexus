@@ -55,7 +55,7 @@ $adminConfig = [
     class="space-y-5"
 >
     <!-- Command Header Card -->
-    <div class="card bg-[#111827]/90 border border-base-content/10 shadow-xl">
+    <div class="card bg-base-200/90 border border-base-content/10 shadow-xl">
         <div class="card-body p-4 sm:p-5 flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shrink-0">
@@ -95,7 +95,7 @@ $adminConfig = [
         ?>
 
         <!-- 5-Column KPI Stats Row -->
-        <div class="stats stats-vertical lg:stats-horizontal shadow-xl bg-[#111827]/80 border border-base-content/10 w-full">
+        <div class="stats stats-vertical lg:stats-horizontal shadow-xl bg-base-200/80 border border-base-content/10 w-full">
             <div class="stat py-3.5 px-4">
                 <div class="stat-figure text-success"><i data-lucide="wallet" class="w-5 h-5"></i></div>
                 <div class="stat-title text-[11px] font-mono">PENDAPATAN (PAID)</div>
@@ -136,7 +136,7 @@ $adminConfig = [
 
         <!-- Analytics Row: Cinema Performance + Radial Status Rings -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="lg:col-span-7 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+            <div class="lg:col-span-7 card bg-base-200/80 border border-base-content/10 shadow-xl">
                 <div class="card-body p-4 sm:p-5 space-y-3">
                     <div class="flex items-center justify-between">
                         <div>
@@ -180,7 +180,7 @@ $adminConfig = [
             </div>
 
             <!-- Radial Status Rings -->
-            <div class="lg:col-span-5 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+            <div class="lg:col-span-5 card bg-base-200/80 border border-base-content/10 shadow-xl">
                 <div class="card-body p-4 sm:p-5 space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
@@ -216,7 +216,7 @@ $adminConfig = [
 
         <!-- Bottom Row: Top Movies + Recent Orders -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div class="lg:col-span-5 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+            <div class="lg:col-span-5 card bg-base-200/80 border border-base-content/10 shadow-xl">
                 <div class="card-body p-4 sm:p-5 space-y-3">
                     <div class="flex items-center justify-between">
                         <h2 class="font-bold text-sm flex items-center gap-2">
@@ -245,7 +245,7 @@ $adminConfig = [
                 </div>
             </div>
 
-            <div class="lg:col-span-7 card bg-[#111827]/80 border border-base-content/10 shadow-xl">
+            <div class="lg:col-span-7 card bg-base-200/80 border border-base-content/10 shadow-xl">
                 <div class="card-body p-4 sm:p-5 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="font-bold text-sm flex items-center gap-2">
@@ -296,7 +296,7 @@ $adminConfig = [
     <?php endif; ?>
 
     <!-- TAB 1: ORDERS & TRANSACTIONS -->
-    <section data-admin-panel="orders" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'orders' ? '' : 'hidden' ?>">
+    <section data-admin-panel="orders" class="card bg-base-200/80 border border-base-content/10 shadow-xl <?= $activeSection === 'orders' ? '' : 'hidden' ?>">
         <div class="card-body p-4 space-y-3">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
@@ -348,7 +348,7 @@ $adminConfig = [
     </section>
 
     <!-- TAB 2: MOVIES CRUD -->
-    <section data-admin-panel="movies" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'movies' ? '' : 'hidden' ?>">
+    <section data-admin-panel="movies" class="card bg-base-200/80 border border-base-content/10 shadow-xl <?= $activeSection === 'movies' ? '' : 'hidden' ?>">
         <div class="card-body p-4 space-y-3">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
@@ -401,7 +401,7 @@ $adminConfig = [
     </section>
 
     <!-- TAB 3: SHOWTIMES CRUD -->
-    <section data-admin-panel="showtimes" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'showtimes' ? '' : 'hidden' ?>">
+    <section data-admin-panel="showtimes" class="card bg-base-200/80 border border-base-content/10 shadow-xl <?= $activeSection === 'showtimes' ? '' : 'hidden' ?>">
         <div class="card-body p-4 space-y-3">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
@@ -450,7 +450,7 @@ $adminConfig = [
     </section>
 
     <!-- TAB 4: CINEMAS CRUD -->
-    <section data-admin-panel="cinemas" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'cinemas' ? '' : 'hidden' ?>">
+    <section data-admin-panel="cinemas" class="card bg-base-200/80 border border-base-content/10 shadow-xl <?= $activeSection === 'cinemas' ? '' : 'hidden' ?>">
         <div class="card-body p-4 space-y-3">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
@@ -499,7 +499,7 @@ $adminConfig = [
     </section>
 
     <!-- TAB 5: STUDIOS CRUD -->
-    <section data-admin-panel="studios" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'studios' ? '' : 'hidden' ?>">
+    <section data-admin-panel="studios" class="card bg-base-200/80 border border-base-content/10 shadow-xl <?= $activeSection === 'studios' ? '' : 'hidden' ?>">
         <div class="card-body p-4 space-y-3">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
@@ -557,7 +557,7 @@ $adminConfig = [
     </section>
 
     <!-- TAB 6: USERS CRUD -->
-    <section data-admin-panel="users" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'users' ? '' : 'hidden' ?>">
+    <section data-admin-panel="users" class="card bg-base-200/80 border border-base-content/10 shadow-xl <?= $activeSection === 'users' ? '' : 'hidden' ?>">
         <div class="card-body p-4 space-y-3">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                 <h2 class="font-bold text-base flex items-center gap-2">
