@@ -76,10 +76,13 @@ class BookingService
         // Dukung fungsi CURRENT_TIMESTAMP / NOW() kompatibel di SQLite & MySQL
         $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         $nowExpr = $driver === 'sqlite' ? "datetime('now')" : "NOW()";
+        $remainingExpr = $driver === 'sqlite'
+            ? "CAST((strftime('%s', expires_at) - strftime('%s', 'now')) AS INT)"
+            : "TIMESTAMPDIFF(SECOND, NOW(), expires_at)";
 
         $holdStmt = $pdo->prepare("
             SELECT seat_id, user_id, expires_at,
-                   CAST((strftime('%s', expires_at) - strftime('%s', 'now')) AS INT) as remaining_seconds
+                   {$remainingExpr} as remaining_seconds
             FROM seat_holds
             WHERE showtime_id = ? AND status = 'HELD' AND expires_at > {$nowExpr}
         ");

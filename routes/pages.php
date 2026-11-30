@@ -49,7 +49,8 @@ Router::get('/movies/{slug}', [CinemaPageController::class, 'movieDetail'])
     ->name('cinema.movie.detail');
 
 Router::get('/showtimes/{id}/seats', [CinemaPageController::class, 'seats'])
-    ->name('cinema.seats');
+    ->name('cinema.seats')
+    ->middleware(AuthMiddleware::class);
 
 Router::get('/orders/{orderNumber}', [CinemaPageController::class, 'orderDetail'])
     ->name('cinema.order.detail');
