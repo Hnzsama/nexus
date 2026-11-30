@@ -470,17 +470,30 @@ export class BookingEngine {
         }),
       });
 
-      const payload = await response.json().catch(() => ({}));
+      const rawText = await response.text();
+      let payload = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch (parseErr) {
+        console.error('[BookingEngine] Non-JSON checkout response:', {
+          status: response.status,
+          url: response.url,
+          redirected: response.redirected,
+          bodyPreview: rawText.slice(0, 500),
+        });
+      }
 
       if (response.status === 401) {
         window.location.href = this.config.loginUrl;
         return;
       }
 
-      if (!response.ok || payload.status === 'error') {
+      if (!response.ok || !payload || typeof payload !== 'object' || payload.status === 'error') {
         this.modalConfirm?.close();
-        let errMsg = payload.message || 'Gagal mengunci kursi atau membuat pembayaran.';
-        if (payload.errors && typeof payload.errors === 'object') {
+        let errMsg =
+          (payload && typeof payload === 'object' && payload.message) ||
+          `Server mengembalikan respons tidak valid (HTTP ${response.status}).`;
+        if (payload?.errors && typeof payload.errors === 'object') {
           const firstErr = Object.values(payload.errors)[0];
           if (Array.isArray(firstErr) && firstErr.length > 0) {
             errMsg = String(firstErr[0]);
@@ -494,7 +507,17 @@ export class BookingEngine {
         return;
       }
 
-      const booking = payload.data || payload;
+      const booking = payload.data && typeof payload.data === 'object' ? payload.data : payload;
+      if (!booking || !booking.order_number) {
+        this.modalConfirm?.close();
+        if (this.modalErrorMsg) {
+          this.modalErrorMsg.textContent = 'Data transaksi Midtrans tidak lengkap dari server (order_number kosong).';
+        }
+        this.modalError?.showModal();
+        await this.refreshSeatLayout();
+        return;
+      }
+
       this.activeBooking = booking;
       this.modalConfirm?.close();
       this.selectedSeatIds.clear();
@@ -604,7 +627,7 @@ export class BookingEngine {
   }
 
   openCustomPaymentModal(booking) {
-    if (!this.modalPayment || !booking) return;
+    if (!this.modalPayment || !booking || !booking.order_number) return;
 
     const instruction = booking.payment_instruction || {};
     const channel = String(instruction.channel || booking.payment_method || 'qris').toLowerCase();
