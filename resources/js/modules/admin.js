@@ -31,6 +31,7 @@ class AdminDashboard {
     this.movies = config.movies || [];
     this.showtimes = config.showtimes || [];
     this.orders = config.orders || [];
+    this.users = config.users || [];
     this.totalRevenue = Number(config.totalRevenue || 0);
 
     this.tableState = {
@@ -39,6 +40,7 @@ class AdminDashboard {
       showtimes: { search: '', filter: '', page: 1, perPage: 10 },
       cinemas: { search: '', filter: '', page: 1, perPage: 10 },
       studios: { search: '', filter: '', typeFilter: '', page: 1, perPage: 10 },
+      users: { search: '', filter: '', page: 1, perPage: 10 },
     };
 
     this.bindTabs();
@@ -103,6 +105,13 @@ class AdminDashboard {
       e.preventDefault();
       this.submitStudioForm(e.target);
     });
+
+    // User modal
+    document.getElementById('btn-open-user-modal')?.addEventListener('click', () => this.openUserModal());
+    document.getElementById('form-admin-user')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.submitUserForm(e.target);
+    });
   }
 
   bindDataTableControls() {
@@ -129,6 +138,7 @@ class AdminDashboard {
     setupControl('showtimes', 'admin-showtimes-search', 'admin-showtimes-cinema-filter', 'admin-showtimes-perpage', () => this.renderShowtimesTable());
     setupControl('cinemas', 'admin-cinemas-search', 'admin-cinemas-city-filter', 'admin-cinemas-perpage', () => this.renderCinemasTable());
     setupControl('studios', 'admin-studios-search', 'admin-studios-cinema-filter', 'admin-studios-perpage', () => this.renderStudiosTable());
+    setupControl('users', 'admin-users-search', 'admin-users-role-filter', 'admin-users-perpage', () => this.renderUsersTable());
     document.getElementById('admin-studios-type-filter')?.addEventListener('change', (e) => {
       this.tableState.studios.typeFilter = String(e.target.value || '');
       this.tableState.studios.page = 1;
@@ -150,6 +160,7 @@ class AdminDashboard {
           showtimes: 'admin-showtimes-search',
           cinemas: 'admin-cinemas-search',
           studios: 'admin-studios-search',
+          users: 'admin-users-search',
         };
         const targetInput = document.getElementById(inputMap[key]);
         if (targetInput) {
@@ -267,18 +278,20 @@ class AdminDashboard {
   async refreshAllData() {
     try {
       const statusFilter = document.getElementById('admin-order-status-filter')?.value || '';
-      const [cinRes, stuRes, movRes, stRes, ordRes] = await Promise.all([
+      const [cinRes, stuRes, movRes, stRes, ordRes, usrRes] = await Promise.all([
         this.apiRequest(this.config.apiCinemas),
         this.apiRequest(this.config.apiStudios),
         this.apiRequest(this.config.apiMovies),
         this.apiRequest(this.config.apiShowtimes),
         this.apiRequest(this.config.apiOrders + (statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '')),
+        this.apiRequest(this.config.apiUsers),
       ]);
       this.cinemas = cinRes.data || [];
       this.studios = stuRes.data || [];
       this.movies = movRes.data || [];
       this.showtimes = stRes.data || [];
       this.orders = ordRes.data || [];
+      this.users = usrRes.data || [];
       this.totalRevenue = Number(ordRes.total_revenue || 0);
 
       this.updateKpiStats();
@@ -324,6 +337,7 @@ class AdminDashboard {
     this.renderShowtimesTable();
     this.renderCinemasTable();
     this.renderStudiosTable();
+    this.renderUsersTable();
   }
 
   renderOrdersTable() {
@@ -978,6 +992,124 @@ class AdminDashboard {
     try {
       await this.apiRequest(`${this.config.apiStudios}/${id}`, 'DELETE');
       showToast('Studio dihapus.', 'success');
+      await this.refreshAllData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  renderUsersTable() {
+    const tbody = document.getElementById('admin-users-tbody');
+    if (!tbody) return;
+
+    const { search, filter } = this.tableState.users;
+    const filtered = this.users.filter((u) => {
+      if (filter && String(u.role || '').toLowerCase() !== filter) return false;
+      if (search) {
+        const hay = `${u.name} ${u.email} ${u.phone || ''} ${u.role}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const paged = this.paginateRows(filtered, 'users', 'admin-users-info', 'admin-users-pagination', () => this.renderUsersTable());
+    if (!paged.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-xs text-base-content/50 py-6">Tidak ada user ditemukan.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = paged
+      .map((u) => {
+        const role = String(u.role || 'customer').toLowerCase();
+        const roleBadge = role === 'admin' ? 'badge-primary' : 'badge-ghost';
+        const isVerified = Boolean(u.email_verified_at);
+        const verifBadge = isVerified
+          ? '<span class="badge badge-success badge-soft badge-xs font-mono">VERIFIED</span>'
+          : '<span class="badge badge-warning badge-soft badge-xs font-mono">UNVERIFIED</span>';
+        return `
+          <tr>
+            <td>
+              <div class="font-bold text-xs sm:text-sm">${escapeHtml(u.name)}</div>
+              <div class="text-[11px] font-mono text-base-content/60">${escapeHtml(u.email)}</div>
+            </td>
+            <td><span class="badge ${roleBadge} badge-xs font-mono uppercase">${escapeHtml(role)}</span></td>
+            <td class="font-mono text-xs text-base-content/70">${escapeHtml(u.phone || '—')}</td>
+            <td>${verifBadge}</td>
+            <td class="text-center font-mono text-xs">${Number(u.total_orders || 0)}</td>
+            <td class="text-right space-x-1">
+              <button type="button" data-edit-user="${u.id}" class="btn btn-ghost btn-xs"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button type="button" data-del-user="${u.id}" class="btn btn-ghost btn-xs text-error"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+    initLucideIcons(tbody);
+
+    tbody.querySelectorAll('[data-edit-user]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const user = this.users.find((u) => Number(u.id) === Number(btn.dataset.editUser));
+        if (user) this.openUserModal(user);
+      });
+    });
+    tbody.querySelectorAll('[data-del-user]').forEach((btn) => {
+      btn.addEventListener('click', () => this.deleteUser(Number(btn.dataset.delUser)));
+    });
+  }
+
+  openUserModal(user = null) {
+    document.getElementById('modal-user-title').textContent = user ? 'Edit Data User' : 'Tambah User Baru';
+    document.getElementById('user-id').value = user ? String(user.id) : '';
+    document.getElementById('user-name').value = user ? user.name || '' : '';
+    document.getElementById('user-email').value = user ? user.email || '' : '';
+    document.getElementById('user-role').value = user ? String(user.role || 'customer').toLowerCase() : 'customer';
+    document.getElementById('user-phone').value = user ? user.phone || '' : '';
+    const pwdInput = document.getElementById('user-password');
+    const pwdLabel = document.getElementById('user-password-label');
+    if (pwdInput) {
+      pwdInput.value = '';
+      pwdInput.required = !user;
+      pwdInput.placeholder = user ? 'Kosongkan jika tidak ingin mengganti' : 'Minimal 6 karakter';
+    }
+    if (pwdLabel) {
+      pwdLabel.textContent = user ? 'Password Baru (Opsional)' : 'Password *';
+    }
+    document.getElementById('user-verified').checked = user ? Boolean(user.email_verified_at) : true;
+    document.getElementById('modal-admin-user')?.showModal();
+  }
+
+  async submitUserForm(form) {
+    const id = form.querySelector('#user-id').value;
+    const payload = {
+      name: form.querySelector('#user-name').value.trim(),
+      email: form.querySelector('#user-email').value.trim(),
+      role: form.querySelector('#user-role').value,
+      phone: form.querySelector('#user-phone').value.trim(),
+      is_verified: form.querySelector('#user-verified').checked ? 1 : 0,
+    };
+    const pwd = form.querySelector('#user-password').value;
+    if (pwd) payload.password = pwd;
+
+    try {
+      if (id) {
+        await this.apiRequest(`${this.config.apiUsers}/${id}`, 'PUT', payload);
+        showToast('Data user diperbarui!', 'success');
+      } else {
+        await this.apiRequest(this.config.apiUsers, 'POST', payload);
+        showToast('User baru ditambahkan!', 'success');
+      }
+      document.getElementById('modal-admin-user')?.close();
+      await this.refreshAllData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async deleteUser(id) {
+    if (!confirm('Hapus user ini?')) return;
+    try {
+      await this.apiRequest(`${this.config.apiUsers}/${id}`, 'DELETE');
+      showToast('User dihapus.', 'success');
       await this.refreshAllData();
     } catch (err) {
       showToast(err.message, 'error');

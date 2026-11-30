@@ -95,3 +95,8 @@ Router::get('/admin/studios', [AdminPageController::class, 'studios'])
     ->middleware(AuthMiddleware::class)
     ->middleware(AdminMiddleware::class)
     ->name('admin.studios');
+
+Router::get('/admin/users', [AdminPageController::class, 'users'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('admin.users');

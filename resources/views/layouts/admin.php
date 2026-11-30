@@ -57,6 +57,7 @@
         $isShowtimes = str_starts_with($currentUri, '/admin/showtimes');
         $isCinemas   = str_starts_with($currentUri, '/admin/cinemas');
         $isStudios   = str_starts_with($currentUri, '/admin/studios');
+        $isUsers     = str_starts_with($currentUri, '/admin/users');
     ?>
 
     <div class="drawer lg:drawer-open min-h-screen">
@@ -203,6 +204,12 @@
                             <a href="<?= route('admin.studios') ?>" data-admin-nav="studios" class="<?= $isStudios ? 'bg-primary/15 text-primary font-semibold border-l-2 border-primary rounded-l-none' : 'text-base-content/70 hover:text-base-content hover:bg-base-content/5' ?>">
                                 <i data-lucide="monitor-play" class="w-4 h-4"></i>
                                 <span>Kelola Studio</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="<?= route('admin.users') ?>" data-admin-nav="users" class="<?= $isUsers ? 'bg-primary/15 text-primary font-semibold border-l-2 border-primary rounded-l-none' : 'text-base-content/70 hover:text-base-content hover:bg-base-content/5' ?>">
+                                <i data-lucide="users" class="w-4 h-4"></i>
+                                <span>Kelola User</span>
                             </a>
                         </li>
 

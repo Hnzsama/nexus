@@ -50,6 +50,11 @@ class AdminPageController extends Controller
         return $this->renderSection('studios');
     }
 
+    public function users(Request $request): Response
+    {
+        return $this->renderSection('users');
+    }
+
     private function renderSection(string $activeSection): Response
     {
         $pdo = Connection::getPdo();
@@ -86,6 +91,16 @@ class AdminPageController extends Controller
             LEFT JOIN payments p ON p.order_id = o.id
             ORDER BY o.created_at DESC
             LIMIT 100
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $users = $pdo->query("
+            SELECT u.id, u.name, u.email, u.role, u.role_id, u.phone,
+                   u.email_verified_at, u.created_at, u.updated_at,
+                   COUNT(o.id) AS total_orders
+            FROM users u
+            LEFT JOIN orders o ON o.user_id = u.id
+            GROUP BY u.id
+            ORDER BY u.id DESC
         ")->fetchAll(PDO::FETCH_ASSOC);
 
         $totalRevenue   = (float) $pdo->query("SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'PAID'")->fetchColumn();
@@ -126,6 +141,7 @@ class AdminPageController extends Controller
             'movies'         => $movies,
             'showtimes'      => $showtimes,
             'orders'         => $orders,
+            'users'          => $users,
             'totalRevenue'   => $totalRevenue,
             'paidCount'      => $paidCount,
             'unpaidCount'    => $unpaidCount,

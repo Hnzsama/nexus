@@ -25,6 +25,7 @@ $sectionTitles = [
     'showtimes' => 'Kelola Jadwal',
     'cinemas'   => 'Kelola Bioskop',
     'studios'   => 'Kelola Studio',
+    'users'     => 'Kelola User',
 ];
 
 $this->layout('layouts/admin');
@@ -37,11 +38,13 @@ $adminConfig = [
     'apiUploadPoster' => route('api.admin.movies.upload_poster'),
     'apiShowtimes'    => route('api.admin.showtimes.index'),
     'apiOrders'       => route('api.admin.orders.index'),
+    'apiUsers'        => route('api.admin.users.index'),
     'cinemas'      => $cinemas,
     'studios'      => $studios,
     'movies'       => $movies,
     'showtimes'    => $showtimes,
     'orders'       => $orders,
+    'users'        => $users ?? [],
     'totalRevenue' => $totalRevenue,
 ];
 ?>
@@ -553,6 +556,58 @@ $adminConfig = [
         </div>
     </section>
 
+    <!-- TAB 6: USERS CRUD -->
+    <section data-admin-panel="users" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'users' ? '' : 'hidden' ?>">
+        <div class="card-body p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <h2 class="font-bold text-base flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-info"></i>
+                    <span>Manajemen Pengguna</span>
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="input input-bordered input-sm bg-base-300/70 flex items-center gap-1.5 w-full sm:w-56">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-base-content/50"></i>
+                        <input type="text" id="admin-users-search" class="grow text-xs" placeholder="Cari nama, email, no HP..." />
+                    </label>
+                    <select id="admin-users-role-filter" class="select select-bordered select-sm bg-base-300/70 w-36 text-xs">
+                        <option value="">Semua Role</option>
+                        <option value="admin">Admin</option>
+                        <option value="customer">Customer</option>
+                    </select>
+                    <select id="admin-users-perpage" class="select select-bordered select-sm bg-base-300/70 w-20 text-xs font-mono">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                    <button type="button" id="btn-open-user-modal" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah User
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-base-content/10">
+                <table class="table table-zebra table-sm w-full">
+                    <thead>
+                        <tr class="text-[11px] font-mono uppercase text-base-content/60">
+                            <th>Pengguna</th>
+                            <th>Role</th>
+                            <th>Telepon</th>
+                            <th>Verifikasi</th>
+                            <th class="text-center">Order</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-users-tbody"></tbody>
+                </table>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-base-content/60">
+                <div id="admin-users-info" class="font-mono">Menampilkan 0 data</div>
+                <div id="admin-users-pagination" class="join"></div>
+            </div>
+        </div>
+    </section>
+
     <!-- MODAL: Tambah / Edit Film -->
     <dialog id="modal-admin-movie" class="modal">
         <div class="modal-box bg-base-200 border border-base-content/10 max-w-lg space-y-3">
@@ -771,6 +826,55 @@ $adminConfig = [
                     <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm gap-1.5">
                         <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Studio
+                    </button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- MODAL: Tambah / Edit User -->
+    <dialog id="modal-admin-user" class="modal">
+        <div class="modal-box bg-base-200 border border-base-content/10 max-w-md space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base" id="modal-user-title">Tambah User Baru</h3>
+                <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-xs btn-circle btn-ghost" aria-label="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="form-admin-user" class="space-y-2.5" data-turbo="false">
+                <input type="hidden" name="id" id="user-id" value="" />
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend text-xs">Nama Lengkap *</legend>
+                    <input type="text" name="name" id="user-name" placeholder="Nama lengkap" required class="input input-sm w-full bg-base-300/80" />
+                </fieldset>
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend text-xs">Alamat Email *</legend>
+                    <input type="email" name="email" id="user-email" placeholder="user@nexus.test" required class="input input-sm w-full bg-base-300/80 font-mono" />
+                </fieldset>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend text-xs">Role *</legend>
+                        <select name="role" id="user-role" required class="select select-sm w-full bg-base-300/80">
+                            <option value="customer">Customer</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </fieldset>
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend text-xs">No. Telepon</legend>
+                        <input type="text" name="phone" id="user-phone" placeholder="0812..." class="input input-sm w-full bg-base-300/80 font-mono" />
+                    </fieldset>
+                </div>
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend text-xs" id="user-password-label">Password *</legend>
+                    <input type="password" name="password" id="user-password" placeholder="Minimal 6 karakter" minlength="6" class="input input-sm w-full bg-base-300/80" />
+                </fieldset>
+                <label class="label cursor-pointer justify-start gap-2 pt-1">
+                    <input type="checkbox" name="is_verified" id="user-verified" class="toggle toggle-success toggle-sm" checked />
+                    <span class="text-xs font-medium">Email Terverifikasi</span>
+                </label>
+                <div class="modal-action pt-1">
+                    <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan User
                     </button>
                 </div>
             </form>

@@ -7,6 +7,7 @@ use App\Handlers\Admin\MovieController;
 use App\Handlers\Admin\OrderController;
 use App\Handlers\Admin\ShowtimeController;
 use App\Handlers\Admin\StudioController;
+use App\Handlers\Admin\UserController;
 use App\Middlewares\AdminMiddleware;
 use App\Middlewares\AuthMiddleware;
 use Core\Http\Router;
@@ -121,3 +122,26 @@ Router::get('/api/admin/orders', [OrderController::class, 'index'])
     ->middleware(AuthMiddleware::class)
     ->middleware(AdminMiddleware::class)
     ->name('api.admin.orders.index');
+
+// =========================================================================
+// 5. MANAJEMEN PENGGUNA (USERS)
+// =========================================================================
+Router::get('/api/admin/users', [UserController::class, 'index'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.users.index');
+
+Router::post('/api/admin/users', [UserController::class, 'store'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.users.store');
+
+Router::put('/api/admin/users/{id}', [UserController::class, 'update'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.users.update');
+
+Router::delete('/api/admin/users/{id}', [UserController::class, 'destroy'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.users.destroy');

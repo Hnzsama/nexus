@@ -105,7 +105,9 @@ export class NexusTurboRouter {
                 ? 'cinemas'
                 : path.startsWith('/admin/studios')
                   ? 'studios'
-                  : 'overview';
+                  : path.startsWith('/admin/users')
+                    ? 'users'
+                    : 'overview';
 
         const titles = {
           overview: 'Dashboard Overview',
@@ -114,6 +116,7 @@ export class NexusTurboRouter {
           showtimes: 'Kelola Jadwal',
           cinemas: 'Kelola Bioskop',
           studios: 'Kelola Studio',
+          users: 'Kelola User',
         };
 
         adminLinks.forEach((link) => {
