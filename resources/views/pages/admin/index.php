@@ -865,7 +865,12 @@ $adminConfig = [
                 </div>
                 <fieldset class="fieldset">
                     <legend class="fieldset-legend text-xs" id="user-password-label">Password *</legend>
-                    <input type="password" name="password" id="user-password" placeholder="Minimal 6 karakter" minlength="6" class="input input-sm w-full bg-base-300/80" />
+                    <label class="input input-sm w-full bg-base-300/80 flex items-center gap-2">
+                        <input type="password" name="password" id="user-password" placeholder="Minimal 6 karakter" minlength="6" class="grow" />
+                        <button type="button" data-password-toggle class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" aria-label="Lihat password">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </label>
                 </fieldset>
                 <label class="label cursor-pointer justify-start gap-2 pt-1">
                     <input type="checkbox" name="is_verified" id="user-verified" class="toggle toggle-success toggle-sm" checked />

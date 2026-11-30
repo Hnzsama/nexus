@@ -89,6 +89,9 @@ $this->block('title', 'Masuk Akun');
                                 required
                                 class="grow"
                             />
+                            <button type="button" data-password-toggle class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" aria-label="Lihat kata sandi" title="Lihat / sembunyikan kata sandi">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
                         </label>
                     </fieldset>
 

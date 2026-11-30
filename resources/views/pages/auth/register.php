@@ -74,6 +74,9 @@ $this->block('title', 'Daftar Akun Baru');
                         <label class="input w-full bg-base-300/80 flex items-center gap-2">
                             <i data-lucide="lock" class="w-4 h-4 opacity-50"></i>
                             <input type="password" name="password" placeholder="Minimal 8 karakter" minlength="8" required class="grow" />
+                            <button type="button" data-password-toggle class="btn btn-ghost btn-xs btn-circle opacity-60 hover:opacity-100" aria-label="Lihat kata sandi" title="Lihat / sembunyikan kata sandi">
+                                <i data-lucide="eye" class="w-4 h-4"></i>
+                            </button>
                         </label>
                         <p class="label text-[11px] text-base-content/50">Gunakan minimal 8 karakter kombinasi huruf dan angka.</p>
                     </fieldset>

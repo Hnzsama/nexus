@@ -229,7 +229,36 @@ async function handleResendVerification(btn) {
   }
 }
 
+function initPasswordToggles() {
+  document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
+    if (btn.dataset.pwBound === '1') return;
+    btn.dataset.pwBound = '1';
+
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const wrapper = btn.closest('label, .fieldset, div');
+      const input = wrapper?.querySelector('input[type="password"], input[type="text"]');
+      if (!input) return;
+
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.setAttribute('aria-label', showing ? 'Lihat kata sandi' : 'Sembunyikan kata sandi');
+
+      const icon = btn.querySelector('i, svg');
+      if (icon) {
+        const nextIcon = document.createElement('i');
+        nextIcon.setAttribute('data-lucide', showing ? 'eye' : 'eye-off');
+        nextIcon.className = icon.getAttribute('class') || 'w-4 h-4';
+        icon.replaceWith(nextIcon);
+        initLucideIcons(btn);
+      }
+    });
+  });
+}
+
 export function initAuthModule() {
+  initPasswordToggles();
+
   document.querySelectorAll('form[data-auth-form]').forEach((form) => {
     if (form.dataset.authBound === '1') return;
     form.dataset.authBound = '1';
