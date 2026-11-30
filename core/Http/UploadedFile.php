@@ -65,6 +65,21 @@ class UploadedFile
     }
 
     /**
+     * Dapatkan MIME type berkas secara akurat (finfo server-side dengan fallback client MIME).
+     */
+    public function getMimeType(): string
+    {
+        if ($this->tmpName !== '' && is_readable($this->tmpName) && function_exists('mime_content_type')) {
+            $detected = @mime_content_type($this->tmpName);
+            if (is_string($detected) && $detected !== '') {
+                return $detected;
+            }
+        }
+
+        return $this->mimeType;
+    }
+
+    /**
      * Dapatkan ukuran berkas dalam satuan byte.
      */
     public function getSize(): int

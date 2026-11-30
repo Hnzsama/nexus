@@ -190,7 +190,7 @@ class MovieController extends Controller
             ], 422);
         }
 
-        $mime = strtolower((string) $file->getMimeType());
+        $mime = strtolower($file->getMimeType() ?: $file->getClientMimeType());
         $allowedMimes = ['image/webp', 'image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
         if (!in_array($mime, $allowedMimes, true)) {
             return Response::json([
