@@ -148,12 +148,24 @@ $initial = strtoupper(mb_substr($name !== '' ? $name : 'U', 0, 1));
 
                         <fieldset class="fieldset">
                             <legend class="fieldset-legend text-xs font-semibold uppercase text-base-content/70">Password Saat Ini</legend>
-                            <input type="password" name="current_password" required class="input w-full bg-base-300/80" />
+                            <label class="input w-full bg-base-300/80 flex items-center gap-2">
+                                <i data-lucide="lock" class="w-4 h-4 opacity-50 shrink-0"></i>
+                                <input type="password" name="current_password" required class="grow" />
+                                <button type="button" data-password-toggle class="opacity-50 hover:opacity-100 transition-opacity">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </label>
                         </fieldset>
 
                         <fieldset class="fieldset">
                             <legend class="fieldset-legend text-xs font-semibold uppercase text-base-content/70">Password Baru</legend>
-                            <input type="password" name="new_password" minlength="8" required class="input w-full bg-base-300/80" />
+                            <label class="input w-full bg-base-300/80 flex items-center gap-2">
+                                <i data-lucide="lock" class="w-4 h-4 opacity-50 shrink-0"></i>
+                                <input type="password" name="new_password" minlength="8" required class="grow" />
+                                <button type="button" data-password-toggle class="opacity-50 hover:opacity-100 transition-opacity">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
+                                </button>
+                            </label>
                         </fieldset>
 
                         <button type="submit" class="btn btn-secondary w-full gap-2 mt-2">
