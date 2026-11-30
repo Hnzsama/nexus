@@ -264,7 +264,6 @@ class MidtransService
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
 
         if ($curlError !== '') {
             throw new Exception("Koneksi ke Midtrans Core API gagal: {$curlError}", 502);
@@ -341,7 +340,6 @@ class MidtransService
         $response = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $curlError = curl_error($ch);
-        curl_close($ch);
 
         if ($curlError !== '') {
             throw new Exception("Koneksi ke Midtrans Snap API gagal: {$curlError}");
