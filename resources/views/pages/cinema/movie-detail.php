@@ -11,6 +11,22 @@
 $this->layout('layouts/main');
 $this->block('title', (string) $movie->title);
 
+// SEO Open Graph overrides for this movie page
+$appUrl = rtrim((string) env('APP_URL', 'http://localhost'), '/');
+$ogTitle = $movie->title ?? '';
+$ogDescription = $movie->synopsis ?? '';
+$ogImage = !empty($movie->poster_url) ? (string) $movie->poster_url : '/web-app-manifest-512x512.png';
+if (!preg_match('~^https?://~i', $ogImage)) {
+    $ogImage = $appUrl . $ogImage;
+}
+$ogUrlPath = route('cinema.movie.detail', ['slug' => $movie->slug]);
+$ogUrl = preg_match('~^https?://~i', $ogUrlPath) ? $ogUrlPath : $appUrl . $ogUrlPath;
+$this->block('og_title', $ogTitle);
+$this->block('og_description', $ogDescription);
+$this->block('og_image', $ogImage);
+$this->block('og_url', $ogUrl);
+$this->block('og_type', 'video.movie');
+
 $rating = (string) ($movie->age_rating ?? '13+');
 $ratingBadge = match ($rating) {
     '17+' => 'badge-error',

@@ -4,7 +4,58 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= csrf_token() ?>">
-    <title><?= $this->e($this->yield('title', 'Nexus Cinema')) ?> &bull; Nexus Cinema</title>
+
+    <?php
+        $pageTitle   = $this->yield('title', 'Nexus Cinema');
+        $siteName    = 'Nexus Cinema';
+        $fullTitle   = ($pageTitle !== 'Nexus Cinema') ? $pageTitle . ' • ' . $siteName : $siteName;
+        $appUrl      = rtrim((string) env('APP_URL', 'http://localhost'), '/');
+
+        // Default meta (akan di-override halaman-halaman tertentu via block 'og')
+        $ogTitle       = $this->yield('og_title',       $fullTitle);
+        $ogDescription = $this->yield('og_description', 'Pesan tiket bioskop online dengan mudah. Real-time seat booking, e-tiket digital, dan pengalaman menonton terbaik.');
+        $ogImage       = $this->yield('og_image',       $appUrl . '/web-app-manifest-512x512.png');
+        $ogUrl         = $this->yield('og_url',         $appUrl . (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
+        $ogType        = $this->yield('og_type',        'website');
+    ?>
+
+    <title><?= $this->e($fullTitle) ?></title>
+
+    <!-- SEO: Primary Meta Tags -->
+    <meta name="title" content="<?= $this->e($ogTitle) ?>">
+    <meta name="description" content="<?= $this->e($ogDescription) ?>">
+    <meta name="keywords" content="bioskop, tiket online, jadwal film, seat booking, nexus cinema, e-tiket">
+    <meta name="robots" content="index, follow">
+    <meta name="language" content="Indonesian">
+    <meta name="author" content="Nexus Cinema">
+    <link rel="canonical" href="<?= $this->e($ogUrl) ?>">
+
+    <!-- SEO: Open Graph / Facebook -->
+    <meta property="og:type" content="<?= $this->e($ogType) ?>">
+    <meta property="og:url" content="<?= $this->e($ogUrl) ?>">
+    <meta property="og:title" content="<?= $this->e($ogTitle) ?>">
+    <meta property="og:description" content="<?= $this->e($ogDescription) ?>">
+    <meta property="og:image" content="<?= $this->e($ogImage) ?>">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="<?= $this->e($siteName) ?>">
+    <meta property="og:locale" content="id_ID">
+
+    <!-- SEO: Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:url" content="<?= $this->e($ogUrl) ?>">
+    <meta name="twitter:title" content="<?= $this->e($ogTitle) ?>">
+    <meta name="twitter:description" content="<?= $this->e($ogDescription) ?>">
+    <meta name="twitter:image" content="<?= $this->e($ogImage) ?>">
+
+    <!-- Favicon & App Icons -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="msapplication-TileColor" content="#0b0f19">
 
     <!-- Critical Dark Shield & Smooth View Transitions to Prevent White Flashbang (FOUC) -->
     <style>
