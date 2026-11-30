@@ -14,6 +14,7 @@ namespace App\Services;
 class TicketQrCryptoService
 {
     private const PREFIX = 'NXQR1.';
+    private const ORDER_PREFIX = 'NXORD1.';
     private const CIPHER = 'aes-256-gcm';
 
     private static function getEncryptionKey(): string
@@ -123,5 +124,108 @@ class TicketQrCryptoService
             'tc' => (string) $decoded['tc'],
             'qt' => (string) $decoded['qt'],
         ];
+    }
+
+    /**
+     * Enkripsi payload QR gabungan untuk 1 Order (berisi 1 atau banyak kursi/tiket).
+     * Signature HMAC + AES-256-GCM sehingga aman dan tidak bisa dipalsukan.
+     */
+    public static function encryptOrderPayload(string $orderNumber, string $firstQrToken): string
+    {
+        $sig = hash_hmac('sha256', $orderNumber . '|' . $firstQrToken, self::getEncryptionKey());
+        $payload = json_encode([
+            'v'   => 1,
+            'on'  => $orderNumber,
+            'sig' => substr($sig, 0, 24),
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        if ($payload === false) {
+            return $orderNumber;
+        }
+
+        $iv = random_bytes(12);
+        $tag = '';
+        $ciphertext = openssl_encrypt(
+            $payload,
+            self::CIPHER,
+            self::getEncryptionKey(),
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            '',
+            16
+        );
+
+        if ($ciphertext === false || strlen($tag) !== 16) {
+            return $orderNumber;
+        }
+
+        return self::ORDER_PREFIX . self::base64UrlEncode($iv . $tag . $ciphertext);
+    }
+
+    /**
+     * Dekripsi payload QR Order (NXORD1.*) maupun QR Tiket tunggal (NXQR1.*).
+     *
+     * @return array{type: 'order'|'ticket', order_number?: string, sig?: string, tc?: string, qt?: string}|null
+     */
+    public static function decryptAnyPayload(string $qrString): ?array
+    {
+        $trimmed = trim($qrString);
+
+        if (str_starts_with($trimmed, self::ORDER_PREFIX)) {
+            $encoded = substr($trimmed, strlen(self::ORDER_PREFIX));
+            $binary = self::base64UrlDecode($encoded);
+            if ($binary === false || strlen($binary) <= 28) {
+                return null;
+            }
+
+            $iv = substr($binary, 0, 12);
+            $tag = substr($binary, 12, 16);
+            $ciphertext = substr($binary, 28);
+
+            $plaintext = openssl_decrypt(
+                $ciphertext,
+                self::CIPHER,
+                self::getEncryptionKey(),
+                OPENSSL_RAW_DATA,
+                $iv,
+                $tag
+            );
+
+            if ($plaintext === false) {
+                return null;
+            }
+
+            $decoded = json_decode($plaintext, true);
+            if (!is_array($decoded) || empty($decoded['on']) || empty($decoded['sig'])) {
+                return null;
+            }
+
+            return [
+                'type'         => 'order',
+                'order_number' => (string) $decoded['on'],
+                'sig'          => (string) $decoded['sig'],
+            ];
+        }
+
+        $single = self::decryptTicketPayload($trimmed);
+        if ($single !== null) {
+            return [
+                'type' => 'ticket',
+                'tc'   => $single['tc'],
+                'qt'   => $single['qt'],
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Verifikasi signature order QR terhadap qr_token tiket pertama pada order tersebut.
+     */
+    public static function verifyOrderSignature(string $orderNumber, string $firstQrToken, string $sig): bool
+    {
+        $expected = substr(hash_hmac('sha256', $orderNumber . '|' . $firstQrToken, self::getEncryptionKey()), 0, 24);
+        return hash_equals($expected, $sig);
     }
 }

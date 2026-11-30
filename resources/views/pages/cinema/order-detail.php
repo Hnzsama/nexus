@@ -226,102 +226,105 @@ $vaBank = strtoupper((string) ($paymentMeta['bank'] ?? $channel));
         </div>
     </div>
 
-    <!-- Luxury Digital E-Ticket Section (Jika PAID) -->
+    <!-- Luxury Digital E-Ticket Section (Jika PAID: 1 QR Code Gabungan per Order) -->
     <?php if ($status === 'PAID' && !empty($tickets)): ?>
+        <?php
+            $allSeats = [];
+            $allCheckedIn = true;
+            foreach ($tickets as $t) {
+                $allSeats[] = (string) $t['row_label'] . (string) $t['seat_number'];
+                if (strtoupper((string) ($t['checkin_status'] ?? 'UNCLAIMED')) !== 'CHECKED_IN') {
+                    $allCheckedIn = false;
+                }
+            }
+            $encryptedOrderQr = \App\Services\TicketQrCryptoService::encryptOrderPayload(
+                (string) $order['order_number'],
+                (string) $tickets[0]['qr_token']
+            );
+            $overallCheckin = $allCheckedIn ? 'CHECKED_IN' : 'UNCLAIMED';
+        ?>
         <div class="space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-xl font-extrabold flex items-center gap-2">
                     <i data-lucide="crown" class="w-5 h-5 text-warning"></i>
-                    <span>Luxury Digital E-Ticket</span>
+                    <span>Luxury Digital E-Ticket (<?= count($tickets) ?> Kursi)</span>
                 </h2>
-                <button type="button" onclick="window.print()" class="btn btn-outline btn-sm gap-2">
-                    <i data-lucide="printer" class="w-4 h-4"></i> Cetak / Simpan PDF
-                </button>
+                <a href="<?= route('kiosk.index') ?>" class="btn btn-outline btn-sm gap-2">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i> Buka Kiosk Scan &amp; Cetak
+                </a>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <?php foreach ($tickets as $ticket): ?>
-                    <?php
-                        $seatCode = (string) $ticket['row_label'] . (string) $ticket['seat_number'];
-                        $checkin = strtoupper((string) ($ticket['checkin_status'] ?? 'UNCLAIMED'));
-                    ?>
-                    <div class="card bg-gradient-to-br from-base-200 via-base-200 to-base-300 border border-primary/30 shadow-2xl overflow-hidden">
-                        <!-- Ticket Top Header -->
-                        <div class="card-body p-4 sm:p-5 space-y-3">
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="space-y-1">
-                                    <span class="badge badge-primary badge-soft font-mono text-[11px]">
-                                        <?= htmlspecialchars((string) $order['cinema_name']) ?>
-                                    </span>
-                                    <h3 class="text-lg font-extrabold leading-tight">
-                                        <?= htmlspecialchars((string) $order['movie_title']) ?>
-                                    </h3>
-                                </div>
-                                <span class="badge badge-secondary font-mono font-bold">
-                                    <?= htmlspecialchars((string) $order['studio_type']) ?>
-                                </span>
-                            </div>
-
-                            <div class="grid grid-cols-3 gap-3 bg-base-300/60 p-3.5 rounded-xl border border-base-content/10 text-xs">
-                                <div>
-                                    <div class="text-base-content/50 text-[10px] uppercase">Tanggal</div>
-                                    <div class="font-mono font-bold mt-0.5"><?= htmlspecialchars($dateFormatted) ?></div>
-                                </div>
-                                <div>
-                                    <div class="text-base-content/50 text-[10px] uppercase">Jam Tayang</div>
-                                    <div class="font-mono font-bold text-primary mt-0.5"><?= htmlspecialchars($timeFormatted) ?> WIB</div>
-                                </div>
-                                <div>
-                                    <div class="text-base-content/50 text-[10px] uppercase">Kursi</div>
-                                    <div class="font-mono text-base font-black text-success mt-0.5"><?= htmlspecialchars($seatCode) ?></div>
-                                </div>
-                            </div>
-
-                            <div class="flex items-center justify-between text-xs text-base-content/70">
-                                <span><?= htmlspecialchars((string) $order['studio_name']) ?> &bull; <?= htmlspecialchars((string) $ticket['seat_type']) ?></span>
-                                <span class="badge <?= $checkin === 'CHECKED_IN' ? 'badge-neutral' : 'badge-success badge-outline' ?> badge-xs font-mono">
-                                    <?= htmlspecialchars($checkin) ?>
-                                </span>
-                            </div>
+            <div class="card bg-gradient-to-br from-base-200 via-base-200 to-base-300 border border-primary/30 shadow-2xl overflow-hidden max-w-2xl">
+                <div class="card-body p-5 space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="badge badge-primary badge-soft font-mono text-[11px]">
+                                <?= htmlspecialchars((string) $order['cinema_name']) ?>
+                            </span>
+                            <h3 class="text-xl font-extrabold leading-tight">
+                                <?= htmlspecialchars((string) $order['movie_title']) ?>
+                            </h3>
                         </div>
-
-                        <!-- Perforated Divider -->
-                        <div class="ticket-perforation mx-0"></div>
-
-                        <!-- Ticket Bottom QR Stub -->
-                        <div class="card-body p-4 sm:p-5 pt-4 flex-row items-center justify-between gap-4 bg-base-300/40">
-                            <div class="space-y-1.5 min-w-0">
-                                <div class="text-[10px] uppercase tracking-wider text-base-content/50 font-mono">Kode Tiket</div>
-                                <div class="font-mono font-extrabold text-sm text-primary truncate">
-                                    <?= htmlspecialchars((string) $ticket['ticket_code']) ?>
-                                </div>
-                                <div class="text-[10px] font-mono text-base-content/50 truncate">
-                                    Order: <?= htmlspecialchars((string) $order['order_number']) ?>
-                                </div>
-                                <div class="text-[11px] text-base-content/60 pt-1">
-                                    Scan QR ini di gate studio
-                                </div>
-                            </div>
-
-                            <?php
-                                $encryptedQr = \App\Services\TicketQrCryptoService::encryptTicketPayload(
-                                    (string) $ticket['ticket_code'],
-                                    (string) $ticket['qr_token'],
-                                    (int) ($ticket['ticket_id'] ?? 0)
-                                );
-                            ?>
-                            <div class="p-2 bg-white rounded-xl shadow-inner shrink-0">
-                                <canvas
-                                    width="112"
-                                    height="112"
-                                    data-qr-value="<?= htmlspecialchars($encryptedQr) ?>"
-                                    class="block w-24 h-24"
-                                    aria-label="QR Code Tiket <?= htmlspecialchars((string) $ticket['ticket_code']) ?>"
-                                ></canvas>
-                            </div>
+                        <div class="flex flex-col items-end gap-1 shrink-0">
+                            <span class="badge badge-secondary font-mono font-bold">
+                                <?= htmlspecialchars((string) $order['studio_type']) ?>
+                            </span>
+                            <span class="badge <?= $overallCheckin === 'CHECKED_IN' ? 'badge-neutral' : 'badge-success badge-outline' ?> badge-xs font-mono">
+                                <?= htmlspecialchars($overallCheckin) ?>
+                            </span>
                         </div>
                     </div>
-                <?php endforeach; ?>
+
+                    <div class="grid grid-cols-3 gap-3 bg-base-300/60 p-3.5 rounded-xl border border-base-content/10 text-xs">
+                        <div>
+                            <div class="text-base-content/50 text-[10px] uppercase">Tanggal</div>
+                            <div class="font-mono font-bold mt-0.5"><?= htmlspecialchars($dateFormatted) ?></div>
+                        </div>
+                        <div>
+                            <div class="text-base-content/50 text-[10px] uppercase">Jam Tayang</div>
+                            <div class="font-mono font-bold text-primary mt-0.5"><?= htmlspecialchars($timeFormatted) ?> WIB</div>
+                        </div>
+                        <div>
+                            <div class="text-base-content/50 text-[10px] uppercase">Kursi (<?= count($allSeats) ?>)</div>
+                            <div class="font-mono text-base font-black text-success mt-0.5"><?= htmlspecialchars(implode(', ', $allSeats)) ?></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                        <?php foreach ($tickets as $t): ?>
+                            <?php $sCode = (string) $t['row_label'] . (string) $t['seat_number']; ?>
+                            <span class="badge badge-neutral badge-sm font-mono gap-1">
+                                <span class="text-success font-bold"><?= htmlspecialchars($sCode) ?></span>
+                                &bull;
+                                <span><?= htmlspecialchars((string) $t['ticket_code']) ?></span>
+                            </span>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="ticket-perforation mx-0"></div>
+
+                <div class="card-body p-5 pt-4 flex-col sm:flex-row items-center justify-between gap-4 bg-base-300/40">
+                    <div class="space-y-1.5 min-w-0 text-center sm:text-left">
+                        <div class="text-[10px] uppercase tracking-wider text-base-content/50 font-mono">Order Pass (Semua Kursi)</div>
+                        <div class="font-mono font-extrabold text-base text-primary">
+                            <?= htmlspecialchars((string) $order['order_number']) ?>
+                        </div>
+                        <div class="text-xs text-base-content/70">
+                            <?= htmlspecialchars((string) $order['studio_name']) ?> &bull; Scan 1 QR ini di Kiosk untuk mencetak seluruh tiket fisik.
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 bg-white rounded-2xl shadow-inner shrink-0">
+                        <canvas
+                            width="136"
+                            height="136"
+                            data-qr-value="<?= htmlspecialchars($encryptedOrderQr) ?>"
+                            class="block w-32 h-32"
+                            aria-label="QR Code Order <?= htmlspecialchars((string) $order['order_number']) ?>"
+                        ></canvas>
+                    </div>
+                </div>
             </div>
         </div>
     <?php elseif (!empty($orderItems)): ?>

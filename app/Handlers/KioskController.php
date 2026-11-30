@@ -16,7 +16,7 @@ use PDO;
  *
  * Halaman simulasi Kiosk Self-Service Bioskop (bukan admin / bukan customer login).
  * Menggunakan kamera perangkat untuk memindai QR terenkripsi pada e-tiket digital,
- * memvalidasi keaslian tiket, mencatat status CHECKED_IN, dan mencetak tiket fisik.
+ * memvalidasi keaslian tiket/order, mencatat status CHECKED_IN, dan mencetak tiket fisik.
  */
 class KioskController extends Controller
 {
@@ -37,7 +37,7 @@ class KioskController extends Controller
             ], 422);
         }
 
-        $decrypted = TicketQrCryptoService::decryptTicketPayload($qrPayload);
+        $decrypted = TicketQrCryptoService::decryptAnyPayload($qrPayload);
         if ($decrypted === null) {
             return Response::json([
                 'status'  => 'error',
@@ -49,7 +49,7 @@ class KioskController extends Controller
         $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         $nowExpr = $driver === 'sqlite' ? "datetime('now')" : "NOW()";
 
-        $stmt = $pdo->prepare("
+        $baseSelect = "
             SELECT
                 t.id AS ticket_id,
                 t.ticket_code,
@@ -77,66 +77,106 @@ class KioskController extends Controller
             JOIN movies m ON m.id = st.movie_id
             JOIN studios stud ON stud.id = st.studio_id
             JOIN cinemas c ON c.id = stud.cinema_id
-            WHERE t.ticket_code = ? AND t.qr_token = ?
-            LIMIT 1
-        ");
-        $stmt->execute([$decrypted['tc'], $decrypted['qt']]);
-        $ticket = $stmt->fetch(PDO::FETCH_ASSOC);
+        ";
 
-        if (!$ticket) {
-            return Response::json([
-                'status'  => 'error',
-                'message' => 'Tiket tidak ditemukan di database sistem.',
-            ], 404);
+        if ($decrypted['type'] === 'order') {
+            $stmt = $pdo->prepare($baseSelect . " WHERE o.order_number = ? ORDER BY s.row_label ASC, s.seat_number ASC");
+            $stmt->execute([$decrypted['order_number']]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if (empty($rows)) {
+                return Response::json([
+                    'status'  => 'error',
+                    'message' => 'Order atau tiket tidak ditemukan di database sistem.',
+                ], 404);
+            }
+
+            if (!TicketQrCryptoService::verifyOrderSignature(
+                (string) $decrypted['order_number'],
+                (string) $rows[0]['qr_token'],
+                (string) $decrypted['sig']
+            )) {
+                return Response::json([
+                    'status'  => 'error',
+                    'message' => 'Signature QR Order tidak cocok atau telah dimodifikasi.',
+                ], 422);
+            }
+        } else {
+            $stmt = $pdo->prepare($baseSelect . " WHERE t.ticket_code = ? AND t.qr_token = ? LIMIT 1");
+            $stmt->execute([$decrypted['tc'], $decrypted['qt']]);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            if (empty($rows)) {
+                return Response::json([
+                    'status'  => 'error',
+                    'message' => 'Tiket tidak ditemukan di database sistem.',
+                ], 404);
+            }
         }
 
-        if (strtoupper((string) $ticket['order_status']) !== 'PAID') {
+        if (strtoupper((string) $rows[0]['order_status']) !== 'PAID') {
             return Response::json([
                 'status'  => 'error',
                 'message' => 'Order untuk tiket ini belum berstatus PAID.',
             ], 422);
         }
 
-        $prevStatus = strtoupper((string) ($ticket['checkin_status'] ?? 'UNCLAIMED'));
-        $alreadyPrinted = ($prevStatus === 'CHECKED_IN');
-        $checkedInAt = (string) ($ticket['checked_in_at'] ?? '');
+        $unclaimedIds = [];
+        foreach ($rows as $row) {
+            if (strtoupper((string) ($row['checkin_status'] ?? 'UNCLAIMED')) !== 'CHECKED_IN') {
+                $unclaimedIds[] = (int) $row['ticket_id'];
+            }
+        }
 
-        if (!$alreadyPrinted) {
+        $alreadyPrinted = empty($unclaimedIds);
+        $nowStr = date('Y-m-d H:i:s');
+
+        if (!empty($unclaimedIds)) {
+            $placeholders = implode(',', array_fill(0, count($unclaimedIds), '?'));
             $update = $pdo->prepare("
                 UPDATE tickets
                 SET checkin_status = 'CHECKED_IN', checked_in_at = {$nowExpr}
-                WHERE id = ?
+                WHERE id IN ({$placeholders})
             ");
-            $update->execute([(int) $ticket['ticket_id']]);
-            $checkedInAt = date('Y-m-d H:i:s');
+            $update->execute($unclaimedIds);
         }
 
-        $startTs = strtotime((string) $ticket['start_time']);
+        $formattedTickets = [];
+        foreach ($rows as $row) {
+            $startTs = strtotime((string) $row['start_time']);
+            $formattedTickets[] = [
+                'ticket_code'      => (string) $row['ticket_code'],
+                'order_number'     => (string) $row['order_number'],
+                'movie_title'      => (string) $row['movie_title'],
+                'age_rating'       => (string) ($row['age_rating'] ?? '13+'),
+                'duration_minutes' => (int) ($row['duration_minutes'] ?? 120),
+                'cinema_name'      => (string) $row['cinema_name'],
+                'cinema_city'      => (string) $row['cinema_city'],
+                'studio_name'      => (string) $row['studio_name'],
+                'studio_type'      => (string) $row['studio_type'],
+                'seat_code'        => (string) $row['row_label'] . (string) $row['seat_number'],
+                'seat_type'        => (string) $row['seat_type'],
+                'show_date'        => date('d M Y', $startTs),
+                'show_time'        => date('H:i', $startTs) . ' WIB',
+                'checkin_status'   => 'CHECKED_IN',
+                'checked_in_at'    => !empty($row['checked_in_at']) ? (string) $row['checked_in_at'] : $nowStr,
+                'qr_payload'       => TicketQrCryptoService::encryptTicketPayload(
+                    (string) $row['ticket_code'],
+                    (string) $row['qr_token'],
+                    (int) $row['ticket_id']
+                ),
+            ];
+        }
+
+        $count = count($formattedTickets);
 
         return Response::json([
             'status'          => 'success',
             'already_printed' => $alreadyPrinted,
             'message'         => $alreadyPrinted
-                ? 'Tiket sudah pernah di-scan/cetak sebelumnya. Menampilkan ulang pratinjau cetak.'
-                : 'Tiket terverifikasi! Status berubah menjadi CHECKED_IN dan siap dicetak.',
-            'ticket'          => [
-                'ticket_code'      => (string) $ticket['ticket_code'],
-                'order_number'     => (string) $ticket['order_number'],
-                'movie_title'      => (string) $ticket['movie_title'],
-                'age_rating'       => (string) ($ticket['age_rating'] ?? '13+'),
-                'duration_minutes' => (int) ($ticket['duration_minutes'] ?? 120),
-                'cinema_name'      => (string) $ticket['cinema_name'],
-                'cinema_city'      => (string) $ticket['cinema_city'],
-                'studio_name'      => (string) $ticket['studio_name'],
-                'studio_type'      => (string) $ticket['studio_type'],
-                'seat_code'        => (string) $ticket['row_label'] . (string) $ticket['seat_number'],
-                'seat_type'        => (string) $ticket['seat_type'],
-                'show_date'        => date('d M Y', $startTs),
-                'show_time'        => date('H:i', $startTs) . ' WIB',
-                'checkin_status'   => 'CHECKED_IN',
-                'checked_in_at'    => $checkedInAt,
-                'qr_payload'       => $qrPayload,
-            ],
+                ? "{$count} tiket pada order ini sudah pernah di-scan/cetak sebelumnya. Menampilkan pratinjau cetak ulang."
+                : "{$count} tiket terverifikasi! Status CHECKED_IN dan siap dicetak ({$count} halaman tiket).",
+            'tickets'         => $formattedTickets,
         ]);
     }
 }

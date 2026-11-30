@@ -11,25 +11,77 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
 ?>
 
 <style>
+    @page {
+        size: 80mm 145mm;
+        margin: 0;
+    }
+
     @media print {
-        body * {
-            visibility: hidden !important;
-        }
-        #kiosk-printable-ticket,
-        #kiosk-printable-ticket * {
-            visibility: visible !important;
-        }
-        #kiosk-printable-ticket {
-            position: fixed !important;
-            left: 50% !important;
-            top: 24px !important;
-            transform: translateX(-50%) !important;
-            width: 320px !important;
+        html, body {
             background: #ffffff !important;
             color: #0f172a !important;
-            border: 2px dashed #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 80mm !important;
+        }
+
+        header.navbar,
+        footer,
+        main > *:not(#kiosk-scanner-root),
+        #kiosk-scanner-root > *:not(#kiosk-grid-layout),
+        #kiosk-camera-col,
+        #kiosk-preview-header,
+        #kiosk-ticket-empty {
+            display: none !important;
+        }
+
+        main,
+        #kiosk-scanner-root,
+        #kiosk-grid-layout,
+        #kiosk-preview-col,
+        #kiosk-preview-card,
+        #kiosk-preview-card-body {
+            display: block !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            border: none !important;
             box-shadow: none !important;
-            padding: 16px !important;
+            background: #ffffff !important;
+            width: 80mm !important;
+            max-width: 80mm !important;
+        }
+
+        #kiosk-tickets-container {
+            display: block !important;
+            gap: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .kiosk-ticket-page {
+            width: 80mm !important;
+            height: 145mm !important;
+            max-width: 80mm !important;
+            margin: 0 !important;
+            padding: 5.5mm !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: space-between !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        .kiosk-ticket-page:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
         }
     }
 </style>
@@ -51,7 +103,7 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
                     Scan &amp; Cetak Tiket Bioskop
                 </h1>
                 <p class="text-xs sm:text-sm text-base-content/70">
-                    Arahkan QR Code E-Tiket Digital ke kamera untuk dekripsi, validasi gate, dan cetak tiket fisik.
+                    Scan 1 QR E-Tiket Order untuk mencetak seluruh tiket fisik (1 tiket = 1 halaman ukuran 80&times;145mm).
                 </p>
             </div>
 
@@ -69,9 +121,9 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div id="kiosk-grid-layout" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <!-- Kolom Kiri: Kamera Scanner + Fallback Input -->
-        <div class="lg:col-span-6 space-y-4">
+        <div id="kiosk-camera-col" class="lg:col-span-6 space-y-4">
             <div class="card bg-base-200/80 border border-base-content/10 shadow-xl overflow-hidden">
                 <div class="card-body p-4 space-y-3">
                     <div class="flex items-center justify-between">
@@ -108,7 +160,7 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
                         <input
                             type="text"
                             id="kiosk-manual-input"
-                            placeholder="Atau tempel kode QR terenkripsi (NXQR1....)"
+                            placeholder="Atau tempel kode QR terenkripsi (NXORD1.... / NXQR1....)"
                             class="input input-bordered input-sm join-item w-full font-mono text-xs"
                         />
                         <button type="submit" class="btn btn-secondary btn-sm join-item gap-1">
@@ -120,14 +172,15 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
             </div>
         </div>
 
-        <!-- Kolom Kanan: Pratinjau Tiket Fisik Siap Cetak -->
-        <div class="lg:col-span-6 space-y-4">
-            <div class="card bg-base-200/80 border border-base-content/10 shadow-xl">
-                <div class="card-body p-4 sm:p-5 space-y-4">
-                    <div class="flex items-center justify-between gap-2">
+        <!-- Kolom Kanan: Pratinjau Tiket Fisik Siap Cetak (1 Tiket = 1 Halaman) -->
+        <div id="kiosk-preview-col" class="lg:col-span-6 space-y-4">
+            <div id="kiosk-preview-card" class="card bg-base-200/80 border border-base-content/10 shadow-xl">
+                <div id="kiosk-preview-card-body" class="card-body p-4 sm:p-5 space-y-4">
+                    <div id="kiosk-preview-header" class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="font-bold text-sm flex items-center gap-2">
                             <i data-lucide="printer" class="w-4 h-4 text-success"></i>
-                            <span>Pratinjau Tiket Fisik Bioskop</span>
+                            <span>Pratinjau Tiket Fisik</span>
+                            <span id="kiosk-ticket-count-badge" class="badge badge-primary badge-xs font-mono hidden">0 Tiket</span>
                         </h2>
                         <div class="flex items-center gap-2">
                             <button type="button" id="btn-kiosk-rescan" class="btn btn-ghost btn-xs gap-1 hidden">
@@ -136,7 +189,7 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
                             </button>
                             <button type="button" id="btn-kiosk-print" class="btn btn-success btn-sm gap-1.5" disabled>
                                 <i data-lucide="printer" class="w-4 h-4"></i>
-                                <span>Cetak Tiket</span>
+                                <span>Cetak / PDF</span>
                             </button>
                         </div>
                     </div>
@@ -144,54 +197,12 @@ $this->block('title', 'Kiosk Scan & Cetak Tiket');
                     <div id="kiosk-ticket-empty" class="py-12 text-center space-y-2 bg-base-300/50 rounded-2xl border border-dashed border-base-content/15">
                         <i data-lucide="ticket" class="w-8 h-8 mx-auto text-base-content/40"></i>
                         <p class="text-xs text-base-content/60">
-                            Belum ada tiket yang dipindai. Hasil scan akan muncul di sini dalam format tiket siap cetak.
+                            Belum ada tiket yang dipindai. Scan 1 QR Order untuk menampilkan seluruh tiket siap cetak.
                         </p>
                     </div>
 
-                    <!-- Printable Thermal Cinema Ticket -->
-                    <div id="kiosk-printable-ticket" class="hidden bg-white text-slate-900 rounded-2xl p-5 shadow-2xl border-2 border-dashed border-slate-300 max-w-sm mx-auto w-full space-y-3 font-sans">
-                        <div class="flex items-center justify-between border-b border-dashed border-slate-300 pb-2.5">
-                            <div>
-                                <div class="font-black text-base tracking-tight text-slate-900">NEXUS CINEMA</div>
-                                <div id="kt-cinema" class="text-[11px] font-semibold text-slate-600">-</div>
-                            </div>
-                            <span id="kt-studio-type" class="badge badge-neutral badge-sm font-mono font-bold">-</span>
-                        </div>
-
-                        <div>
-                            <div class="text-[10px] font-mono uppercase text-slate-500">Film</div>
-                            <div id="kt-movie" class="font-extrabold text-lg leading-tight text-slate-900">-</div>
-                            <div id="kt-meta" class="text-[11px] font-mono text-slate-600 mt-0.5">-</div>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2 bg-slate-100 rounded-xl p-3 border border-slate-200">
-                            <div>
-                                <div class="text-[10px] font-mono uppercase text-slate-500">Tanggal</div>
-                                <div id="kt-date" class="font-mono font-bold text-xs text-slate-900">-</div>
-                            </div>
-                            <div>
-                                <div class="text-[10px] font-mono uppercase text-slate-500">Jam</div>
-                                <div id="kt-time" class="font-mono font-bold text-xs text-slate-900">-</div>
-                            </div>
-                            <div>
-                                <div class="text-[10px] font-mono uppercase text-slate-500">Kursi</div>
-                                <div id="kt-seat" class="font-mono font-black text-lg text-indigo-700 leading-none">-</div>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-between text-xs border-t border-dashed border-slate-300 pt-2.5">
-                            <div>
-                                <div id="kt-studio" class="font-bold text-slate-800">-</div>
-                                <div id="kt-code" class="font-mono text-[11px] text-slate-600">-</div>
-                                <div id="kt-order" class="font-mono text-[10px] text-slate-500">-</div>
-                            </div>
-                            <canvas id="kt-qr-canvas" width="88" height="88" class="w-20 h-20 block shrink-0"></canvas>
-                        </div>
-
-                        <div class="text-center text-[10px] font-mono text-slate-500 border-t border-dashed border-slate-300 pt-2">
-                            STATUS: <span id="kt-status" class="font-bold text-emerald-700">CHECKED_IN</span> &bull; TERIMA KASIH
-                        </div>
-                    </div>
+                    <!-- Container seluruh halaman tiket (1 elemen .kiosk-ticket-page = 1 halaman PDF 80x145mm) -->
+                    <div id="kiosk-tickets-container" class="hidden space-y-4"></div>
                 </div>
             </div>
         </div>

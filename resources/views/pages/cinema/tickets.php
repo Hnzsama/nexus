@@ -85,18 +85,45 @@ $this->block('title', 'E-Tiket Digital Saya');
             </div>
         </div>
     <?php else: ?>
+        <?php
+            // Gabungkan tiket per Order agar 1 transaksi = 1 QR Code gabungan
+            $groupedPasses = [];
+            foreach ($tickets as $t) {
+                $ordNo = (string) $t['order_number'];
+                if (!isset($groupedPasses[$ordNo])) {
+                    $groupedPasses[$ordNo] = [
+                        'order_number'  => $ordNo,
+                        'movie_title'   => (string) $t['movie_title'],
+                        'cinema_name'   => (string) $t['cinema_name'],
+                        'studio_name'   => (string) $t['studio_name'],
+                        'studio_type'   => (string) $t['studio_type'],
+                        'seat_type'     => (string) $t['seat_type'],
+                        'start_time'    => (string) $t['start_time'],
+                        'first_qr_token'=> (string) $t['qr_token'],
+                        'seats'         => [],
+                        'ticket_codes'  => [],
+                        'all_checked_in'=> true,
+                    ];
+                }
+                $groupedPasses[$ordNo]['seats'][] = (string) $t['row_label'] . (string) $t['seat_number'];
+                $groupedPasses[$ordNo]['ticket_codes'][] = (string) $t['ticket_code'];
+                if (strtoupper((string) ($t['checkin_status'] ?? 'UNCLAIMED')) !== 'CHECKED_IN') {
+                    $groupedPasses[$ordNo]['all_checked_in'] = false;
+                }
+            }
+        ?>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <?php foreach ($tickets as $ticket): ?>
+            <?php foreach ($groupedPasses as $pass): ?>
                 <?php
-                    $startTs = strtotime((string) $ticket['start_time']);
+                    $startTs = strtotime($pass['start_time']);
                     $dateStr = date('d M Y', $startTs);
                     $timeStr = date('H:i', $startTs);
-                    $seatCode = (string) $ticket['row_label'] . (string) $ticket['seat_number'];
-                    $checkin = strtoupper((string) ($ticket['checkin_status'] ?? 'UNCLAIMED'));
-                    $encryptedQr = \App\Services\TicketQrCryptoService::encryptTicketPayload(
-                        (string) $ticket['ticket_code'],
-                        (string) $ticket['qr_token'],
-                        (int) ($ticket['ticket_id'] ?? 0)
+                    $seatListStr = implode(', ', $pass['seats']);
+                    $seatCount = count($pass['seats']);
+                    $checkinLabel = $pass['all_checked_in'] ? 'CHECKED_IN' : 'UNCLAIMED';
+                    $encryptedOrderQr = \App\Services\TicketQrCryptoService::encryptOrderPayload(
+                        $pass['order_number'],
+                        $pass['first_qr_token']
                     );
                 ?>
                 <div class="card bg-gradient-to-br from-base-200 via-base-200 to-base-300 border border-primary/25 shadow-xl overflow-hidden">
@@ -104,17 +131,22 @@ $this->block('title', 'E-Tiket Digital Saya');
                         <div class="flex items-start justify-between gap-3">
                             <div class="space-y-1">
                                 <span class="badge badge-primary badge-soft font-mono text-[11px]">
-                                    <?= htmlspecialchars((string) $ticket['cinema_name']) ?>
+                                    <?= htmlspecialchars($pass['cinema_name']) ?>
                                 </span>
                                 <h3 class="text-lg font-extrabold leading-snug">
-                                    <a href="<?= route('cinema.order.detail', ['orderNumber' => $ticket['order_number']]) ?>" class="hover:text-primary transition-colors">
-                                        <?= htmlspecialchars((string) $ticket['movie_title']) ?>
+                                    <a href="<?= route('cinema.order.detail', ['orderNumber' => $pass['order_number']]) ?>" class="hover:text-primary transition-colors">
+                                        <?= htmlspecialchars($pass['movie_title']) ?>
                                     </a>
                                 </h3>
                             </div>
-                            <span class="badge badge-secondary font-mono font-bold">
-                                <?= htmlspecialchars((string) $ticket['studio_type']) ?>
-                            </span>
+                            <div class="flex flex-col items-end gap-1 shrink-0">
+                                <span class="badge badge-secondary font-mono font-bold">
+                                    <?= htmlspecialchars($pass['studio_type']) ?>
+                                </span>
+                                <span class="badge badge-neutral badge-xs font-mono">
+                                    <?= $seatCount ?> Tiket
+                                </span>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-3 gap-2.5 bg-base-300/60 p-3 rounded-xl border border-base-content/10 text-xs">
@@ -127,15 +159,15 @@ $this->block('title', 'E-Tiket Digital Saya');
                                 <div class="font-mono font-bold text-primary mt-0.5"><?= htmlspecialchars($timeStr) ?> WIB</div>
                             </div>
                             <div>
-                                <div class="text-base-content/50 text-[10px] uppercase">Kursi</div>
-                                <div class="font-mono text-base font-black text-success mt-0.5"><?= htmlspecialchars($seatCode) ?></div>
+                                <div class="text-base-content/50 text-[10px] uppercase">Kursi (<?= $seatCount ?>)</div>
+                                <div class="font-mono text-sm font-black text-success mt-0.5"><?= htmlspecialchars($seatListStr) ?></div>
                             </div>
                         </div>
 
                         <div class="flex items-center justify-between text-xs text-base-content/70">
-                            <span><?= htmlspecialchars((string) $ticket['studio_name']) ?> &bull; <?= htmlspecialchars((string) $ticket['seat_type']) ?></span>
-                            <span class="badge <?= $checkin === 'CHECKED_IN' ? 'badge-neutral' : 'badge-success badge-outline' ?> badge-xs font-mono">
-                                <?= htmlspecialchars($checkin) ?>
+                            <span><?= htmlspecialchars($pass['studio_name']) ?> &bull; <?= htmlspecialchars($pass['seat_type']) ?></span>
+                            <span class="badge <?= $checkinLabel === 'CHECKED_IN' ? 'badge-neutral' : 'badge-success badge-outline' ?> badge-xs font-mono">
+                                <?= htmlspecialchars($checkinLabel) ?>
                             </span>
                         </div>
                     </div>
@@ -144,11 +176,14 @@ $this->block('title', 'E-Tiket Digital Saya');
 
                     <div class="card-body p-5 pt-4 flex-row items-center justify-between gap-4 bg-base-300/40">
                         <div class="space-y-1 min-w-0">
-                            <div class="text-[10px] font-mono uppercase text-base-content/50">Kode Tiket</div>
-                            <div class="font-mono font-bold text-sm text-primary truncate">
-                                <?= htmlspecialchars((string) $ticket['ticket_code']) ?>
+                            <div class="text-[10px] font-mono uppercase text-base-content/50">Order &amp; Kode Tiket</div>
+                            <div class="font-mono font-bold text-xs text-primary truncate">
+                                <?= htmlspecialchars($pass['order_number']) ?>
                             </div>
-                            <a href="<?= route('cinema.order.detail', ['orderNumber' => $ticket['order_number']]) ?>" class="link link-hover text-xs text-base-content/70 inline-flex items-center gap-1 pt-1">
+                            <div class="text-[11px] font-mono text-base-content/70 truncate">
+                                <?= htmlspecialchars(implode(', ', $pass['ticket_codes'])) ?>
+                            </div>
+                            <a href="<?= route('cinema.order.detail', ['orderNumber' => $pass['order_number']]) ?>" class="link link-hover text-xs text-base-content/80 inline-flex items-center gap-1 pt-1">
                                 <span>Detail Order</span>
                                 <i data-lucide="arrow-right" class="w-3 h-3"></i>
                             </a>
@@ -156,11 +191,11 @@ $this->block('title', 'E-Tiket Digital Saya');
 
                         <div class="p-2 bg-white rounded-xl shrink-0 shadow-inner">
                             <canvas
-                                width="112"
-                                height="112"
-                                data-qr-value="<?= htmlspecialchars($encryptedQr) ?>"
+                                width="120"
+                                height="120"
+                                data-qr-value="<?= htmlspecialchars($encryptedOrderQr) ?>"
                                 class="block w-24 h-24"
-                                aria-label="QR Code Tiket <?= htmlspecialchars((string) $ticket['ticket_code']) ?>"
+                                aria-label="QR Code Order <?= htmlspecialchars($pass['order_number']) ?>"
                             ></canvas>
                         </div>
                     </div>

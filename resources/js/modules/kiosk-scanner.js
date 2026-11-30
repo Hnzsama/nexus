@@ -1,6 +1,7 @@
 /**
  * Nexus Cinema - Public Kiosk Camera QR Scanner & Physical Ticket Printer Simulation
- * Menggunakan WebRTC getUserMedia + jsQR untuk membaca QR terenkripsi (NXQR1.*) secara real-time.
+ * Menggunakan WebRTC getUserMedia + jsQR untuk membaca QR terenkripsi (NXORD1.* / NXQR1.*)
+ * dan merender setiap tiket menjadi 1 halaman pas ukuran tiket thermal (80x145mm).
  */
 import jsQR from 'jsqr';
 import { renderQrToCanvas } from './ticket-qr';
@@ -8,6 +9,15 @@ import { renderQrToCanvas } from './ticket-qr';
 function getCsrfToken() {
   const meta = document.querySelector('meta[name="csrf-token"]');
   return meta ? (meta.getAttribute('content') || '') : '';
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
 
 class KioskScanner {
@@ -30,7 +40,8 @@ class KioskScanner {
     this.manualInput = document.getElementById('kiosk-manual-input');
 
     this.ticketEmpty = document.getElementById('kiosk-ticket-empty');
-    this.ticketCard = document.getElementById('kiosk-printable-ticket');
+    this.ticketsContainer = document.getElementById('kiosk-tickets-container');
+    this.countBadge = document.getElementById('kiosk-ticket-count-badge');
     this.btnPrint = document.getElementById('btn-kiosk-print');
     this.btnRescan = document.getElementById('btn-kiosk-rescan');
 
@@ -81,7 +92,7 @@ class KioskScanner {
       if (videoInputs.length > 1) {
         const current = this.camSelect.value;
         this.camSelect.innerHTML = videoInputs
-          .map((d, idx) => `<option value="${d.deviceId}">${d.label || `Kamera ${idx + 1}`}</option>`)
+          .map((d, idx) => `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(d.label || `Kamera ${idx + 1}`)}</option>`)
           .join('');
         if (current) this.camSelect.value = current;
         this.camSelect.classList.remove('hidden');
@@ -209,14 +220,16 @@ class KioskScanner {
       });
 
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.status === 'error' || !data.ticket) {
+      const ticketList = Array.isArray(data.tickets) ? data.tickets : (data.ticket ? [data.ticket] : []);
+
+      if (!res.ok || data.status === 'error' || ticketList.length === 0) {
         this.setFeedback(data.message || 'QR Tiket tidak valid.', 'alert-error');
         this.btnRescan?.classList.remove('hidden');
         return;
       }
 
       this.playBeep();
-      this.renderPrintableTicket(data.ticket);
+      this.renderPrintableTickets(ticketList);
       this.setFeedback(
         data.message || 'Tiket berhasil diverifikasi.',
         data.already_printed ? 'alert-warning' : 'alert-success'
@@ -233,31 +246,86 @@ class KioskScanner {
     }
   }
 
-  renderPrintableTicket(ticket) {
-    const set = (id, val) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = val;
-    };
+  renderPrintableTickets(tickets) {
+    if (!this.ticketsContainer) return;
+    const total = tickets.length;
 
-    set('kt-cinema', `${ticket.cinema_name} (${ticket.cinema_city})`);
-    set('kt-studio-type', ticket.studio_type);
-    set('kt-movie', ticket.movie_title);
-    set('kt-meta', `${ticket.age_rating} • ${ticket.duration_minutes} Menit`);
-    set('kt-date', ticket.show_date);
-    set('kt-time', ticket.show_time);
-    set('kt-seat', ticket.seat_code);
-    set('kt-studio', `${ticket.studio_name} • ${ticket.seat_type}`);
-    set('kt-code', ticket.ticket_code);
-    set('kt-order', `Order: ${ticket.order_number}`);
-    set('kt-status', ticket.checkin_status);
+    this.ticketsContainer.innerHTML = tickets
+      .map((t, idx) => {
+        const canvasId = `kiosk-qr-${idx}`;
+        return `
+          <div class="kiosk-ticket-page bg-white text-slate-900 rounded-xl p-5 shadow-xl border border-slate-300 mx-auto w-full max-w-[302px] flex flex-col justify-between gap-3 font-sans">
+            <!-- Header Bioskop -->
+            <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2">
+              <div>
+                <div class="font-black text-base tracking-tight text-slate-900 leading-none">NEXUS CINEMA</div>
+                <div class="text-[10px] font-semibold text-slate-600 mt-1">${escapeHtml(t.cinema_name)} (${escapeHtml(t.cinema_city)})</div>
+              </div>
+              <div class="text-right">
+                <span class="inline-block px-1.5 py-0.5 bg-slate-900 text-white font-mono font-bold text-[10px] rounded">${escapeHtml(t.studio_type)}</span>
+                <div class="text-[9px] font-mono text-slate-500 mt-0.5">TIKET ${idx + 1}/${total}</div>
+              </div>
+            </div>
 
-    const qrCanvas = document.getElementById('kt-qr-canvas');
-    if (qrCanvas && ticket.qr_payload) {
-      renderQrToCanvas(qrCanvas, ticket.qr_payload);
-    }
+            <!-- Judul Film -->
+            <div class="space-y-0.5">
+              <div class="text-[9px] font-mono uppercase tracking-wider text-slate-500">JUDUL FILM</div>
+              <div class="font-extrabold text-base leading-tight text-slate-900">${escapeHtml(t.movie_title)}</div>
+              <div class="text-[10px] font-mono text-slate-600">${escapeHtml(t.age_rating)} &bull; ${escapeHtml(t.duration_minutes)} MENIT</div>
+            </div>
+
+            <!-- Grid Tanggal, Jam, Kursi -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-100 rounded-lg p-2.5 border border-slate-300">
+              <div>
+                <div class="text-[9px] font-mono uppercase text-slate-500">TANGGAL</div>
+                <div class="font-mono font-bold text-[11px] text-slate-900 mt-0.5">${escapeHtml(t.show_date)}</div>
+              </div>
+              <div>
+                <div class="text-[9px] font-mono uppercase text-slate-500">JAM</div>
+                <div class="font-mono font-bold text-[11px] text-slate-900 mt-0.5">${escapeHtml(t.show_time)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[9px] font-mono uppercase text-slate-500">KURSI</div>
+                <div class="font-mono font-black text-xl text-slate-900 leading-none mt-0.5">${escapeHtml(t.seat_code)}</div>
+              </div>
+            </div>
+
+            <!-- Studio & QR Gate -->
+            <div class="flex items-center justify-between gap-2 border-t border-dashed border-slate-400 pt-2.5">
+              <div class="min-w-0 space-y-0.5">
+                <div class="font-bold text-xs text-slate-900 truncate">${escapeHtml(t.studio_name)}</div>
+                <div class="text-[10px] font-mono text-slate-600">${escapeHtml(t.seat_type)}</div>
+                <div class="text-[10px] font-mono font-bold text-slate-800 pt-1">${escapeHtml(t.ticket_code)}</div>
+                <div class="text-[9px] font-mono text-slate-500 truncate">${escapeHtml(t.order_number)}</div>
+              </div>
+              <div class="p-1 bg-white border border-slate-300 rounded shrink-0">
+                <canvas id="${canvasId}" width="84" height="84" class="w-20 h-20 block"></canvas>
+              </div>
+            </div>
+
+            <!-- Tear-off Footer -->
+            <div class="border-t border-dashed border-slate-400 pt-2 flex items-center justify-between text-[9px] font-mono text-slate-600">
+              <span>STATUS: <strong class="text-slate-900">${escapeHtml(t.checkin_status)}</strong></span>
+              <span>GATE PASS</span>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    tickets.forEach((t, idx) => {
+      const qrCanvas = document.getElementById(`kiosk-qr-${idx}`);
+      if (qrCanvas && t.qr_payload) {
+        renderQrToCanvas(qrCanvas, t.qr_payload);
+      }
+    });
 
     this.ticketEmpty?.classList.add('hidden');
-    this.ticketCard?.classList.remove('hidden');
+    this.ticketsContainer.classList.remove('hidden');
+    if (this.countBadge) {
+      this.countBadge.textContent = `${total} Tiket`;
+      this.countBadge.classList.remove('hidden');
+    }
     if (this.btnPrint) {
       this.btnPrint.disabled = false;
     }
