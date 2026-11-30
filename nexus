@@ -54,7 +54,8 @@ match ($command) {
     'make:request' => makeRequest($argument),
     'make:migration' => makeMigration($argument),
     'seats:cleanup' => runSeatsCleanup(),
-    'cinema:seed', 'db:seed' => runCinemaSeed(),
+    'cinema:seed' => runCinemaSeed(),
+    'db:seed'     => runDatabaseSeed(),
     'swagger:generate' => runSwaggerGenerate(),
     'help', 'list', '--help', '-h' => showHelp(),
     default => showUnknownCommand($command),
@@ -195,14 +196,10 @@ function runMigrateFresh(array $argv = []): void
 
         $hasSeed = in_array('--seed', $argv, true);
         if ($hasSeed) {
-            echo "\n" . COLOR_CYAN . "🌱 Menjalankan Seeder Otomatis (--seed)...\n" . COLOR_RESET;
-            require_once __DIR__ . '/database/seeders/RoleSeeder.php';
-            \Database\Seeders\RoleSeeder::run();
-            echo COLOR_GREEN . "  ✔ RoleSeeder selesai dieksekusi.\n" . COLOR_RESET;
-
-            require_once __DIR__ . '/database/seeders/CinemaSeeder.php';
-            \Database\Seeders\CinemaSeeder::run();
-            echo COLOR_GREEN . "  ✔ CinemaSeeder selesai dieksekusi.\n" . COLOR_RESET;
+            echo "\n" . COLOR_CYAN . "🌱 Menjalankan DatabaseSeeder Otomatis (--seed)...\n" . COLOR_RESET;
+            require_once __DIR__ . '/database/seeders/DatabaseSeeder.php';
+            \Database\Seeders\DatabaseSeeder::run();
+            echo COLOR_GREEN . "  ✔ DatabaseSeeder (RoleSeeder + CinemaSeeder) selesai dieksekusi.\n" . COLOR_RESET;
             echo COLOR_BOLD . COLOR_GREEN . "\nDatabase fresh & seed berhasil dipersiapkan!\n\n" . COLOR_RESET;
         }
     } catch (Throwable $e) {
@@ -590,6 +587,52 @@ function showHelp(): void
         printf("  " . COLOR_CYAN . "%-24s" . COLOR_RESET . " %s\n", $cmd, $desc);
     }
     echo "\n";
+}
+
+/**
+ * Jalankan DatabaseSeeder utama (seluruh seeder dalam satu perintah).
+ */
+function runDatabaseSeed(): void
+{
+    global $argv;
+    printBanner();
+
+    $seederArg = null;
+    foreach ($argv as $arg) {
+        if (str_starts_with($arg, '--seeder=')) {
+            $seederArg = trim(substr($arg, 9));
+            break;
+        }
+    }
+
+    try {
+        $migrator = new Migrator();
+        $migrator->run();
+
+        if ($seederArg !== null && $seederArg !== '') {
+            $file = __DIR__ . '/database/seeders/' . basename($seederArg) . '.php';
+            if (!file_exists($file)) {
+                echo COLOR_RED . "✖ Seeder '{$seederArg}' tidak ditemukan di {$file}\n" . COLOR_RESET;
+                exit(1);
+            }
+            require_once $file;
+            $fqcn = '\\Database\\Seeders\\' . basename($seederArg);
+            echo COLOR_CYAN . "🌱 Menjalankan {$seederArg}...\n" . COLOR_RESET;
+            $fqcn::run();
+            echo COLOR_GREEN . "✔ {$seederArg} berhasil dieksekusi!\n\n" . COLOR_RESET;
+            return;
+        }
+
+        echo COLOR_CYAN . "🌱 Menjalankan DatabaseSeeder (RoleSeeder + CinemaSeeder)...\n" . COLOR_RESET;
+        require_once __DIR__ . '/database/seeders/DatabaseSeeder.php';
+        \Database\Seeders\DatabaseSeeder::run();
+
+        echo COLOR_GREEN . "✔ DatabaseSeeder berhasil dieksekusi!\n" . COLOR_RESET;
+        echo "  - Roles, akun default admin, bioskop, studio, kursi, film, dan jadwal tayang siap digunakan.\n\n";
+    } catch (\Throwable $e) {
+        echo COLOR_RED . "✖ Gagal menjalankan seeder: " . $e->getMessage() . COLOR_RESET . "\n";
+        exit(1);
+    }
 }
 
 /**
