@@ -6,6 +6,7 @@ use App\Handlers\Admin\CinemaController;
 use App\Handlers\Admin\MovieController;
 use App\Handlers\Admin\OrderController;
 use App\Handlers\Admin\ShowtimeController;
+use App\Handlers\Admin\StudioController;
 use App\Middlewares\AdminMiddleware;
 use App\Middlewares\AuthMiddleware;
 use Core\Http\Router;
@@ -43,6 +44,29 @@ Router::delete('/api/admin/cinemas/{id}', [CinemaController::class, 'destroy'])
     ->middleware(AuthMiddleware::class)
     ->middleware(AdminMiddleware::class)
     ->name('api.admin.cinemas.destroy');
+
+// =========================================================================
+// 1B. MANAJEMEN STUDIO (STUDIOS)
+// =========================================================================
+Router::get('/api/admin/studios', [StudioController::class, 'index'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.studios.index');
+
+Router::post('/api/admin/studios', [StudioController::class, 'store'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.studios.store');
+
+Router::put('/api/admin/studios/{id}', [StudioController::class, 'update'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.studios.update');
+
+Router::delete('/api/admin/studios/{id}', [StudioController::class, 'destroy'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('api.admin.studios.destroy');
 
 // =========================================================================
 // 2. MANAJEMEN KATALOG FILM (MOVIES)

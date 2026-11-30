@@ -38,6 +38,7 @@ class AdminDashboard {
       movies: { search: '', filter: '', page: 1, perPage: 10 },
       showtimes: { search: '', filter: '', page: 1, perPage: 10 },
       cinemas: { search: '', filter: '', page: 1, perPage: 10 },
+      studios: { search: '', filter: '', typeFilter: '', page: 1, perPage: 10 },
     };
 
     this.bindTabs();
@@ -95,6 +96,13 @@ class AdminDashboard {
       e.preventDefault();
       this.submitCinemaForm(e.target);
     });
+
+    // Studio modal
+    document.getElementById('btn-open-studio-modal')?.addEventListener('click', () => this.openStudioModal());
+    document.getElementById('form-admin-studio')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.submitStudioForm(e.target);
+    });
   }
 
   bindDataTableControls() {
@@ -120,6 +128,12 @@ class AdminDashboard {
     setupControl('movies', 'admin-movies-search', 'admin-movies-status-filter', 'admin-movies-perpage', () => this.renderMoviesTable());
     setupControl('showtimes', 'admin-showtimes-search', 'admin-showtimes-cinema-filter', 'admin-showtimes-perpage', () => this.renderShowtimesTable());
     setupControl('cinemas', 'admin-cinemas-search', 'admin-cinemas-city-filter', 'admin-cinemas-perpage', () => this.renderCinemasTable());
+    setupControl('studios', 'admin-studios-search', 'admin-studios-cinema-filter', 'admin-studios-perpage', () => this.renderStudiosTable());
+    document.getElementById('admin-studios-type-filter')?.addEventListener('change', (e) => {
+      this.tableState.studios.typeFilter = String(e.target.value || '');
+      this.tableState.studios.page = 1;
+      this.renderStudiosTable();
+    });
 
     // Quick search di topbar admin menyaring tabel panel yang sedang aktif
     const quickSearch = document.getElementById('admin-quick-search');
@@ -135,6 +149,7 @@ class AdminDashboard {
           movies: 'admin-movies-search',
           showtimes: 'admin-showtimes-search',
           cinemas: 'admin-cinemas-search',
+          studios: 'admin-studios-search',
         };
         const targetInput = document.getElementById(inputMap[key]);
         if (targetInput) {
@@ -164,6 +179,17 @@ class AdminDashboard {
         '<option value="">Semua Kota</option>' +
         cities.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       cityFilter.value = current;
+    }
+
+    const studioCinemaFilter = document.getElementById('admin-studios-cinema-filter');
+    if (studioCinemaFilter) {
+      const current = studioCinemaFilter.value;
+      studioCinemaFilter.innerHTML =
+        '<option value="">Semua Bioskop</option>' +
+        this.cinemas
+          .map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`)
+          .join('');
+      studioCinemaFilter.value = current;
     }
   }
 
@@ -241,13 +267,15 @@ class AdminDashboard {
   async refreshAllData() {
     try {
       const statusFilter = document.getElementById('admin-order-status-filter')?.value || '';
-      const [cinRes, movRes, stRes, ordRes] = await Promise.all([
+      const [cinRes, stuRes, movRes, stRes, ordRes] = await Promise.all([
         this.apiRequest(this.config.apiCinemas),
+        this.apiRequest(this.config.apiStudios),
         this.apiRequest(this.config.apiMovies),
         this.apiRequest(this.config.apiShowtimes),
         this.apiRequest(this.config.apiOrders + (statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '')),
       ]);
       this.cinemas = cinRes.data || [];
+      this.studios = stuRes.data || [];
       this.movies = movRes.data || [];
       this.showtimes = stRes.data || [];
       this.orders = ordRes.data || [];
@@ -295,6 +323,7 @@ class AdminDashboard {
     this.renderMoviesTable();
     this.renderShowtimesTable();
     this.renderCinemasTable();
+    this.renderStudiosTable();
   }
 
   renderOrdersTable() {
@@ -507,6 +536,12 @@ class AdminDashboard {
     if (studioSelect) {
       studioSelect.innerHTML = this.studios
         .map((s) => `<option value="${s.id}">${escapeHtml(s.cinema_name)} - ${escapeHtml(s.name)}</option>`)
+        .join('');
+    }
+    const studioCinemaSelect = document.getElementById('studio-cinema-id');
+    if (studioCinemaSelect) {
+      studioCinemaSelect.innerHTML = this.cinemas
+        .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.code)})</option>`)
         .join('');
     }
   }
@@ -831,6 +866,118 @@ class AdminDashboard {
     try {
       await this.apiRequest(`${this.config.apiCinemas}/${id}`, 'DELETE');
       showToast('Bioskop dihapus.', 'success');
+      await this.refreshAllData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  renderStudiosTable() {
+    const tbody = document.getElementById('admin-studios-tbody');
+    if (!tbody) return;
+
+    const { search, filter, typeFilter } = this.tableState.studios;
+    const filtered = this.studios.filter((s) => {
+      if (filter && String(s.cinema_id || '') !== filter) return false;
+      if (typeFilter && String(s.studio_type || '').toUpperCase() !== typeFilter) return false;
+      if (search) {
+        const hay = `${s.name} ${s.cinema_name} ${s.cinema_code} ${s.studio_type}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const paged = this.paginateRows(filtered, 'studios', 'admin-studios-info', 'admin-studios-pagination', () => this.renderStudiosTable());
+    if (!paged.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-xs text-base-content/50 py-6">Belum ada studio.</td></tr>';
+      return;
+    }
+
+    const typeBadgeMap = {
+      IMAX: 'badge-primary',
+      PREMIERE: 'badge-secondary',
+      DELUXE: 'badge-accent',
+      SWEETBOX: 'badge-info',
+      '4DX': 'badge-warning',
+      REGULAR: 'badge-neutral',
+    };
+
+    tbody.innerHTML = paged
+      .map((s) => {
+        const typeKey = String(s.studio_type || 'REGULAR').toUpperCase();
+        const badgeCls = typeBadgeMap[typeKey] || 'badge-neutral';
+        return `
+          <tr>
+            <td>
+              <div class="font-semibold text-xs">${escapeHtml(s.cinema_name)}</div>
+              <div class="text-[11px] font-mono text-base-content/50">${escapeHtml(s.cinema_code)}</div>
+            </td>
+            <td class="font-bold text-xs sm:text-sm">${escapeHtml(s.name)}</td>
+            <td><span class="badge ${badgeCls} badge-soft badge-xs font-mono">${escapeHtml(typeKey)}</span></td>
+            <td class="text-center font-mono text-xs">${Number(s.capacity || 0)} kursi</td>
+            <td class="text-right space-x-1">
+              <button type="button" data-edit-studio="${s.id}" class="btn btn-ghost btn-xs"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button type="button" data-del-studio="${s.id}" class="btn btn-ghost btn-xs text-error"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+    initLucideIcons(tbody);
+
+    tbody.querySelectorAll('[data-edit-studio]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const studio = this.studios.find((s) => Number(s.id) === Number(btn.dataset.editStudio));
+        if (studio) this.openStudioModal(studio);
+      });
+    });
+    tbody.querySelectorAll('[data-del-studio]').forEach((btn) => {
+      btn.addEventListener('click', () => this.deleteStudio(Number(btn.dataset.delStudio)));
+    });
+  }
+
+  openStudioModal(studio = null) {
+    this.populateSelectOptions();
+    document.getElementById('modal-studio-title').textContent = studio ? 'Edit Data Studio' : 'Tambah Studio Baru';
+    document.getElementById('studio-id').value = studio ? String(studio.id) : '';
+    const cinemaSel = document.getElementById('studio-cinema-id');
+    if (cinemaSel && studio?.cinema_id) {
+      cinemaSel.value = String(studio.cinema_id);
+    }
+    document.getElementById('studio-name').value = studio ? studio.name || '' : '';
+    document.getElementById('studio-type').value = studio ? studio.studio_type || 'REGULAR' : 'REGULAR';
+    document.getElementById('studio-capacity').value = studio ? String(studio.capacity || 98) : '98';
+    document.getElementById('modal-admin-studio')?.showModal();
+  }
+
+  async submitStudioForm(form) {
+    const id = form.querySelector('#studio-id').value;
+    const payload = {
+      cinema_id: Number(form.querySelector('#studio-cinema-id').value),
+      name: form.querySelector('#studio-name').value.trim(),
+      studio_type: form.querySelector('#studio-type').value,
+      capacity: Number(form.querySelector('#studio-capacity').value),
+    };
+    try {
+      if (id) {
+        await this.apiRequest(`${this.config.apiStudios}/${id}`, 'PUT', payload);
+        showToast('Data studio diperbarui!', 'success');
+      } else {
+        await this.apiRequest(this.config.apiStudios, 'POST', payload);
+        showToast('Studio baru ditambahkan!', 'success');
+      }
+      document.getElementById('modal-admin-studio')?.close();
+      await this.refreshAllData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async deleteStudio(id) {
+    if (!confirm('Hapus studio ini?')) return;
+    try {
+      await this.apiRequest(`${this.config.apiStudios}/${id}`, 'DELETE');
+      showToast('Studio dihapus.', 'success');
       await this.refreshAllData();
     } catch (err) {
       showToast(err.message, 'error');

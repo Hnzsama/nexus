@@ -90,3 +90,8 @@ Router::get('/admin/cinemas', [AdminPageController::class, 'cinemas'])
     ->middleware(AuthMiddleware::class)
     ->middleware(AdminMiddleware::class)
     ->name('admin.cinemas');
+
+Router::get('/admin/studios', [AdminPageController::class, 'studios'])
+    ->middleware(AuthMiddleware::class)
+    ->middleware(AdminMiddleware::class)
+    ->name('admin.studios');

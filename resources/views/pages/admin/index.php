@@ -24,6 +24,7 @@ $sectionTitles = [
     'movies'    => 'Kelola Film',
     'showtimes' => 'Kelola Jadwal',
     'cinemas'   => 'Kelola Bioskop',
+    'studios'   => 'Kelola Studio',
 ];
 
 $this->layout('layouts/admin');
@@ -31,6 +32,7 @@ $this->block('title', $sectionTitles[$activeSection] ?? 'Admin Backoffice');
 
 $adminConfig = [
     'apiCinemas'      => route('api.admin.cinemas.index'),
+    'apiStudios'      => route('api.admin.studios.index'),
     'apiMovies'       => route('api.admin.movies.index'),
     'apiUploadPoster' => route('api.admin.movies.upload_poster'),
     'apiShowtimes'    => route('api.admin.showtimes.index'),
@@ -493,6 +495,64 @@ $adminConfig = [
         </div>
     </section>
 
+    <!-- TAB 5: STUDIOS CRUD -->
+    <section data-admin-panel="studios" class="card bg-[#111827]/80 border border-base-content/10 shadow-xl <?= $activeSection === 'studios' ? '' : 'hidden' ?>">
+        <div class="card-body p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <h2 class="font-bold text-base flex items-center gap-2">
+                    <i data-lucide="monitor-play" class="w-4 h-4 text-primary"></i>
+                    <span>Manajemen Studio</span>
+                </h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="input input-bordered input-sm bg-base-300/70 flex items-center gap-1.5 w-full sm:w-52">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-base-content/50"></i>
+                        <input type="text" id="admin-studios-search" class="grow text-xs" placeholder="Cari nama studio, bioskop..." />
+                    </label>
+                    <select id="admin-studios-cinema-filter" class="select select-bordered select-sm bg-base-300/70 w-44 text-xs">
+                        <option value="">Semua Bioskop</option>
+                    </select>
+                    <select id="admin-studios-type-filter" class="select select-bordered select-sm bg-base-300/70 w-36 text-xs">
+                        <option value="">Semua Tipe</option>
+                        <option value="REGULAR">REGULAR</option>
+                        <option value="PREMIERE">PREMIERE</option>
+                        <option value="IMAX">IMAX</option>
+                        <option value="DELUXE">DELUXE</option>
+                        <option value="SWEETBOX">SWEETBOX</option>
+                        <option value="4DX">4DX</option>
+                    </select>
+                    <select id="admin-studios-perpage" class="select select-bordered select-sm bg-base-300/70 w-20 text-xs font-mono">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
+                    <button type="button" id="btn-open-studio-modal" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Studio
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-base-content/10">
+                <table class="table table-zebra table-sm w-full">
+                    <thead>
+                        <tr class="text-[11px] font-mono uppercase text-base-content/60">
+                            <th>Bioskop</th>
+                            <th>Nama Studio</th>
+                            <th>Tipe</th>
+                            <th class="text-center">Kapasitas</th>
+                            <th class="text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-studios-tbody"></tbody>
+                </table>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-base-content/60">
+                <div id="admin-studios-info" class="font-mono">Menampilkan 0 data</div>
+                <div id="admin-studios-pagination" class="join"></div>
+            </div>
+        </div>
+    </section>
+
     <!-- MODAL: Tambah / Edit Film -->
     <dialog id="modal-admin-movie" class="modal">
         <div class="modal-box bg-base-200 border border-base-content/10 max-w-lg space-y-3">
@@ -666,6 +726,51 @@ $adminConfig = [
                     <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
                     <button type="submit" class="btn btn-primary btn-sm gap-1.5">
                         <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Bioskop
+                    </button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <!-- MODAL: Tambah / Edit Studio -->
+    <dialog id="modal-admin-studio" class="modal">
+        <div class="modal-box bg-base-200 border border-base-content/10 max-w-md space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="font-bold text-base" id="modal-studio-title">Tambah Studio Baru</h3>
+                <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-xs btn-circle btn-ghost" aria-label="Tutup"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <form id="form-admin-studio" class="space-y-2.5" data-turbo="false">
+                <input type="hidden" name="id" id="studio-id" value="" />
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend text-xs">Cabang Bioskop *</legend>
+                    <select name="cinema_id" id="studio-cinema-id" required class="select select-sm w-full bg-base-300/80"></select>
+                </fieldset>
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend text-xs">Nama Studio *</legend>
+                    <input type="text" name="name" id="studio-name" placeholder="Studio 3 (IMAX)" required class="input input-sm w-full bg-base-300/80" />
+                </fieldset>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend text-xs">Tipe Studio *</legend>
+                        <select name="studio_type" id="studio-type" required class="select select-sm w-full bg-base-300/80">
+                            <option value="REGULAR">REGULAR</option>
+                            <option value="PREMIERE">PREMIERE</option>
+                            <option value="IMAX">IMAX</option>
+                            <option value="DELUXE">DELUXE</option>
+                            <option value="SWEETBOX">SWEETBOX</option>
+                            <option value="4DX">4DX</option>
+                        </select>
+                    </fieldset>
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend text-xs">Kapasitas Kursi *</legend>
+                        <input type="number" name="capacity" id="studio-capacity" value="98" min="10" max="500" required class="input input-sm w-full bg-base-300/80 font-mono" />
+                    </fieldset>
+                </div>
+                <div class="modal-action pt-1">
+                    <button type="button" onclick="this.closest('dialog')?.close()" class="btn btn-ghost btn-sm">Batal</button>
+                    <button type="submit" class="btn btn-primary btn-sm gap-1.5">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i> Simpan Studio
                     </button>
                 </div>
             </form>

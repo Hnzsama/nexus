@@ -45,6 +45,11 @@ class AdminPageController extends Controller
         return $this->renderSection('cinemas');
     }
 
+    public function studios(Request $request): Response
+    {
+        return $this->renderSection('studios');
+    }
+
     private function renderSection(string $activeSection): Response
     {
         $pdo = Connection::getPdo();
