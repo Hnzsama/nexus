@@ -139,15 +139,9 @@
                 </ul>
             </div>
 
-            <a href="<?= route('home') ?>" class="btn btn-ghost text-left px-2 gap-3 normal-case hover:bg-base-content/10">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary to-accent p-[1px] shadow-lg shadow-primary/20">
-                    <div class="w-full h-full bg-base-300 rounded-[11px] flex items-center justify-center font-extrabold text-transparent bg-clip-text bg-gradient-to-tr from-primary to-accent text-sm">
-                        NX
-                    </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="font-bold text-lg tracking-tight">Nexus<span class="text-primary font-light">Cinema</span></span>
-                </div>
+            <a href="<?= route('home') ?>" class="btn btn-ghost text-left px-2 gap-2 normal-case hover:bg-base-content/10">
+                <img src="/favicon.svg" alt="Nexus Cinema Logo" class="w-9 h-9 rounded-xl object-contain shadow-lg shadow-primary/20" />
+                <span class="font-bold text-lg tracking-tight">Nexus<span class="text-primary font-light">Cinema</span></span>
             </a>
         </div>
 
