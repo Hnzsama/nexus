@@ -284,6 +284,11 @@ class CheckoutController extends Controller
                     $currentStatus = strtoupper((string) ($syncResult['order_status'] ?? $currentStatus));
                 }
             }
+
+            if ($currentStatus === 'UNPAID' && strtotime((string) $order['expires_at']) <= time()) {
+                (new BookingService())->cleanupExpiredHolds();
+                $currentStatus = 'EXPIRED';
+            }
         }
 
         return Response::json([

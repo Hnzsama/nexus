@@ -261,6 +261,9 @@ class CinemaPageController extends Controller
      */
     public function orderDetail(Request $request, string $orderNumber): Response
     {
+        // Sinkronkan order kedaluwarsa sebelum menampilkan detail
+        $this->bookingService->cleanupExpiredHolds();
+
         $pdo = Connection::getPdo();
 
         $orderStmt = $pdo->prepare("
@@ -405,6 +408,9 @@ class CinemaPageController extends Controller
         }
 
         $userId = (int) $user->id;
+        // Sinkronkan order kedaluwarsa agar tidak tetap tampil sebagai Menunggu Pembayaran
+        $this->bookingService->cleanupExpiredHolds();
+
         $pdo = Connection::getPdo();
 
         $stmt = $pdo->prepare("

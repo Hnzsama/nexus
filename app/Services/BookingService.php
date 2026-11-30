@@ -411,25 +411,24 @@ class BookingService
     public function cleanupExpiredHolds(): array
     {
         $pdo = Connection::getPdo();
-        $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-        $nowExpr = $driver === 'sqlite' ? "datetime('now')" : "NOW()";
+        $nowStr = date('Y-m-d H:i:s');
 
         // 1. Lepas hold yang telah melewati expires_at
         $releaseStmt = $pdo->prepare("
             UPDATE seat_holds 
             SET status = 'RELEASED' 
-            WHERE status = 'HELD' AND expires_at <= {$nowExpr}
+            WHERE status = 'HELD' AND expires_at <= ?
         ");
-        $releaseStmt->execute();
+        $releaseStmt->execute([$nowStr]);
         $releasedCount = $releaseStmt->rowCount();
 
         // 2. Ubah order tertunggak yang belum dibayar menjadi EXPIRED
         $expireStmt = $pdo->prepare("
             UPDATE orders 
-            SET status = 'EXPIRED' 
-            WHERE status = 'UNPAID' AND expires_at <= {$nowExpr}
+            SET status = 'EXPIRED', updated_at = ? 
+            WHERE status = 'UNPAID' AND expires_at <= ?
         ");
-        $expireStmt->execute();
+        $expireStmt->execute([$nowStr, $nowStr]);
         $expiredCount = $expireStmt->rowCount();
 
         return [
@@ -478,6 +477,7 @@ class BookingService
             }
             if (strtotime((string) $order['expires_at']) <= time()) {
                 $pdo->rollBack();
+                $this->cleanupExpiredHolds();
                 throw new Exception("Waktu pembayaran untuk order ini telah habis.", 410);
             }
 
