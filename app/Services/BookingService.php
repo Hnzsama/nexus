@@ -298,39 +298,24 @@ class BookingService
             $expiresAt = date('Y-m-d H:i:s', time() + self::HOLD_DURATION_SECONDS);
 
             // Buat entri Order
+            $nowStr = date('Y-m-d H:i:s');
             $orderInsert = $pdo->prepare("
                 INSERT INTO orders (order_number, user_id, showtime_id, total_seats, total_amount, status, expires_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'UNPAID', ?, datetime('now'), datetime('now'))
+                VALUES (?, ?, ?, ?, ?, 'UNPAID', ?, ?, ?)
             ");
-            if ($driver !== 'sqlite') {
-                $orderInsert = $pdo->prepare("
-                    INSERT INTO orders (order_number, user_id, showtime_id, total_seats, total_amount, status, expires_at, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, 'UNPAID', ?, NOW(), NOW())
-                ");
-            }
-            $orderInsert->execute([$orderNumber, $userId, $showtimeId, $seatCount, $totalAmount, $expiresAt]);
+            $orderInsert->execute([$orderNumber, $userId, $showtimeId, $seatCount, $totalAmount, $expiresAt, $nowStr, $nowStr]);
             $orderId = (int) $pdo->lastInsertId();
 
             // Buat entri OrderItems & SeatHolds
-            $itemInsert = $pdo->prepare("
-                INSERT INTO order_items (order_id, seat_id, price, created_at)
-                VALUES (?, ?, ?, datetime('now'))
-            ");
-            $holdInsert = $pdo->prepare("
-                INSERT INTO seat_holds (showtime_id, seat_id, order_id, user_id, status, held_at, expires_at)
-                VALUES (?, ?, ?, ?, 'HELD', datetime('now'), ?)
-            ");
+            $itemInsert = $pdo->prepare("INSERT INTO order_items (order_id, seat_id, price, created_at) VALUES (?, ?, ?, ?)");
+            $holdInsert = $pdo->prepare("INSERT INTO seat_holds (showtime_id, seat_id, order_id, user_id, status, held_at, expires_at) VALUES (?, ?, ?, ?, 'HELD', ?, ?)");
 
-            if ($driver !== 'sqlite') {
-                $itemInsert = $pdo->prepare("INSERT INTO order_items (order_id, seat_id, price, created_at) VALUES (?, ?, ?, NOW())");
-                $holdInsert = $pdo->prepare("INSERT INTO seat_holds (showtime_id, seat_id, order_id, user_id, status, held_at, expires_at) VALUES (?, ?, ?, ?, 'HELD', NOW(), ?)");
-            }
 
             $itemDetails = [];
             foreach ($lockedSeats as $seat) {
                 $sId = (int) $seat['id'];
-                $itemInsert->execute([$orderId, $sId, $basePrice]);
-                $holdInsert->execute([$showtimeId, $sId, $orderId, $userId, $expiresAt]);
+                $itemInsert->execute([$orderId, $sId, $basePrice, $nowStr]);
+                $holdInsert->execute([$showtimeId, $sId, $orderId, $userId, $nowStr, $expiresAt]);
 
                 $itemDetails[] = [
                     'id' => (string) $sId,
@@ -375,14 +360,8 @@ class BookingService
             // Simpan catatan pembayaran
             $payInsert = $pdo->prepare("
                 INSERT INTO payments (order_id, snap_token, payment_type, transaction_status, midtrans_transaction_id, gross_amount, raw_response_json, created_at, updated_at)
-                VALUES (?, NULL, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+                VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)
             ");
-            if ($driver !== 'sqlite') {
-                $payInsert = $pdo->prepare("
-                    INSERT INTO payments (order_id, snap_token, payment_type, transaction_status, midtrans_transaction_id, gross_amount, raw_response_json, created_at, updated_at)
-                    VALUES (?, NULL, ?, ?, ?, ?, ?, NOW(), NOW())
-                ");
-            }
             $payInsert->execute([
                 $orderId,
                 $chargeResult['payment_type'],
@@ -390,6 +369,8 @@ class BookingService
                 $chargeResult['midtrans_transaction_id'],
                 $totalAmount,
                 json_encode($storedPaymentMeta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                $nowStr,
+                $nowStr,
             ]);
 
             // Commit seluruh transaksi jika semua tahapan berhasil
