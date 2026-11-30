@@ -134,11 +134,18 @@ export class NexusTurboRouter {
     } catch (_) {}
   }
 
+  isFullReloadPath(pathname) {
+    return (
+      pathname.startsWith('/swagger') ||
+      pathname.startsWith('/docs')
+    );
+  }
+
   handleLinkClick(e) {
     const link = e.target.closest('a');
     if (!link) return;
 
-    if (link.dataset.native !== undefined) return;
+    if (link.dataset.native !== undefined || link.dataset.turbo === 'false') return;
     if (link.target && link.target !== '_self') return;
     if (link.hasAttribute('download')) return;
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -148,6 +155,15 @@ export class NexusTurboRouter {
 
     const targetUrl = new URL(link.href, window.location.origin);
     if (targetUrl.origin !== window.location.origin) return;
+
+    // Halaman dengan head assets/layout khusus (/swagger, /docs) atau perpindahan layout admin <-> publik harus full load
+    if (
+      this.isFullReloadPath(targetUrl.pathname) ||
+      this.isFullReloadPath(window.location.pathname) ||
+      targetUrl.pathname.startsWith('/admin') !== window.location.pathname.startsWith('/admin')
+    ) {
+      return;
+    }
 
     // Anchor hash on the same page
     if (
@@ -169,7 +185,7 @@ export class NexusTurboRouter {
 
   handlePrefetch(e) {
     const link = e.target.closest('a');
-    if (!link || link.target === '_blank' || link.dataset.native !== undefined) return;
+    if (!link || link.target === '_blank' || link.dataset.native !== undefined || link.dataset.turbo === 'false') return;
 
     const href = link.getAttribute('href');
     if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
@@ -179,6 +195,12 @@ export class NexusTurboRouter {
 
     const targetUrl = new URL(link.href, window.location.origin);
     if (targetUrl.origin !== window.location.origin) return;
+    if (
+      this.isFullReloadPath(targetUrl.pathname) ||
+      targetUrl.pathname.startsWith('/admin') !== window.location.pathname.startsWith('/admin')
+    ) {
+      return;
+    }
     if (this.prefetchCache.has(targetUrl.href)) return;
 
     fetch(targetUrl.href, { headers: { 'X-Nexus-SPA': '1' } })
@@ -291,6 +313,14 @@ export class NexusTurboRouter {
 
       const parser = new DOMParser();
       const newDoc = parser.parseFromString(html, 'text/html');
+
+      // Fallback full reload jika layout berbeda (mis. admin sidebar <-> customer navbar)
+      const currentHasAdmin = Boolean(document.getElementById('admin-sidebar-nav'));
+      const incomingHasAdmin = Boolean(newDoc.getElementById('admin-sidebar-nav'));
+      if (currentHasAdmin !== incomingHasAdmin) {
+        window.location.href = url;
+        return;
+      }
 
       // Update Page Title
       if (newDoc.title) {

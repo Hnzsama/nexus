@@ -82,11 +82,11 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
                         LIVE
                     </span>
-                    <a href="<?= route('kiosk.index') ?>" class="btn btn-ghost btn-xs sm:btn-sm gap-1.5" title="Buka Simulasi Kiosk">
+                    <a href="<?= route('kiosk.index') ?>" data-native class="btn btn-ghost btn-xs sm:btn-sm gap-1.5" title="Buka Simulasi Kiosk">
                         <i data-lucide="scan-line" class="w-4 h-4 text-primary"></i>
                         <span class="hidden sm:inline text-xs">Kiosk</span>
                     </a>
-                    <a href="<?= route('home') ?>" class="btn btn-ghost btn-xs sm:btn-sm gap-1.5" title="Lihat Situs Publik">
+                    <a href="<?= route('home') ?>" data-native class="btn btn-ghost btn-xs sm:btn-sm gap-1.5" title="Lihat Situs Publik">
                         <i data-lucide="globe" class="w-4 h-4 text-base-content/70"></i>
                         <span class="hidden sm:inline text-xs">Situs</span>
                     </a>
@@ -215,19 +215,19 @@
 
                         <li class="menu-title text-[10px] font-mono uppercase tracking-wider text-base-content/40 px-2 pt-3">Tools &amp; Gate</li>
                         <li>
-                            <a href="<?= route('kiosk.index') ?>" class="text-base-content/70 hover:text-base-content hover:bg-base-content/5 justify-between">
+                            <a href="<?= route('kiosk.index') ?>" data-native class="text-base-content/70 hover:text-base-content hover:bg-base-content/5 justify-between">
                                 <span class="flex items-center gap-2"><i data-lucide="scan-line" class="w-4 h-4 text-info"></i> Kiosk Scanner</span>
                                 <span class="badge badge-info badge-soft badge-xs font-mono">Live</span>
                             </a>
                         </li>
                         <li>
-                            <a href="<?= route('swagger.index') ?>" class="text-base-content/70 hover:text-base-content hover:bg-base-content/5">
+                            <a href="<?= route('swagger.index') ?>" data-native class="text-base-content/70 hover:text-base-content hover:bg-base-content/5">
                                 <i data-lucide="braces" class="w-4 h-4"></i>
                                 <span>API Swagger</span>
                             </a>
                         </li>
                         <li>
-                            <a href="<?= route('docs.index') ?>" class="text-base-content/70 hover:text-base-content hover:bg-base-content/5">
+                            <a href="<?= route('docs.index') ?>" data-native class="text-base-content/70 hover:text-base-content hover:bg-base-content/5">
                                 <i data-lucide="book-open" class="w-4 h-4"></i>
                                 <span>Dokumentasi</span>
                             </a>
@@ -237,7 +237,7 @@
 
                 <!-- Sidebar Footer -->
                 <div class="p-3 border-t border-base-content/10">
-                    <a href="<?= route('home') ?>" class="btn btn-ghost btn-sm w-full justify-start gap-2 text-xs text-base-content/70">
+                    <a href="<?= route('home') ?>" data-native class="btn btn-ghost btn-sm w-full justify-start gap-2 text-xs text-base-content/70">
                         <i data-lucide="arrow-left" class="w-4 h-4"></i>
                         <span>Situs Customer</span>
                     </a>
