@@ -316,7 +316,7 @@ export class BookingEngine {
     }
 
     return {
-      cls: `${baseShape} bg-slate-800/85 border border-slate-500/70 text-slate-100 hover:bg-primary/25 hover:border-primary hover:text-white`,
+      cls: `${baseShape} bg-base-300 border border-base-content/30 text-base-content hover:bg-primary/25 hover:border-primary hover:text-primary`,
       disabled: false,
     };
   }
