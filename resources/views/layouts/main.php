@@ -70,17 +70,17 @@
 
     <!-- Critical Dark Shield & Smooth View Transitions to Prevent White Flashbang (FOUC) -->
     <style>
-        :root { color-scheme: dark; }
-        html, body {
-            background-color: #0b0f19 !important;
-            color: #f1f5f9;
+        /* Default (dark) — overridden by DaisyUI once CSS loads */
+        html[data-theme="dark"], html[data-theme="dark"] body {
+            background-color: #0b0f19;
+            color-scheme: dark;
         }
-        [data-theme="light"] html,
-        html[data-theme="light"],
-        html[data-theme="light"] body {
-            background-color: #f8fafc !important;
-            color: #0f172a;
+        html[data-theme="light"], html[data-theme="light"] body {
+            background-color: #f8fafc;
+            color-scheme: light;
         }
+        /* Only before Vite CSS loads — prevent white flash */
+        html:not([data-theme="light"]) body { background-color: #0b0f19; }
         #nexus-progress-bar {
             position: fixed;
             top: 0;
@@ -114,7 +114,7 @@
 
     <?= $this->yield('head') ?>
 </head>
-<body class="min-h-screen flex flex-col font-sans antialiased text-slate-100">
+<body class="min-h-screen flex flex-col font-sans antialiased text-base-content">
     <div id="nexus-progress-bar"></div>
 
     <?php

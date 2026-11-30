@@ -36,8 +36,8 @@ $featuredSlots = $featuredMovie ? ($showtimesByMovie[(int) $featuredMovie->id] ?
                 alt="Featured Backdrop"
                 class="w-full h-full object-cover object-center opacity-35 scale-105 blur-[2px]"
             />
-            <div class="absolute inset-0 bg-gradient-to-r from-[#0b0f19] via-[#0b0f19]/90 to-[#0b0f19]/45"></div>
-            <div class="absolute inset-0 bg-gradient-to-t from-[#0b0f19] via-transparent to-transparent"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-base-200 via-base-200/90 to-base-200/45"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-base-200 via-transparent to-transparent"></div>
         </div>
 
         <div class="relative z-10 p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
@@ -125,11 +125,11 @@ $featuredSlots = $featuredMovie ? ($showtimesByMovie[(int) $featuredMovie->id] ?
                                     alt="<?= htmlspecialchars((string) $hm->title) ?>"
                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
-                                <div class="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/85 to-transparent">
+                                <div class="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-base-300 via-base-300/85 to-transparent">
                                     <span class="badge badge-xs <?= $idx === 0 ? 'badge-primary' : 'badge-neutral' ?> font-mono mb-0.5">
                                         <?= htmlspecialchars((string) ($hm->age_rating ?? '13+')) ?>
                                     </span>
-                                    <div class="text-[11px] font-bold leading-tight line-clamp-2 text-slate-100">
+                                    <div class="text-[11px] font-bold leading-tight line-clamp-2 text-base-content">
                                         <?= htmlspecialchars((string) $hm->title) ?>
                                     </div>
                                 </div>

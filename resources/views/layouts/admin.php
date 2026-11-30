@@ -30,12 +30,15 @@
     </script>
 
     <style>
-        :root { color-scheme: dark; }
-        html, body { background-color: #090d16 !important; color: #f1f5f9; }
-        html[data-theme="light"], html[data-theme="light"] body {
-            background-color: #f1f5f9 !important;
-            color: #0f172a;
+        html[data-theme="dark"], html[data-theme="dark"] body {
+            background-color: #090d16;
+            color-scheme: dark;
         }
+        html[data-theme="light"], html[data-theme="light"] body {
+            background-color: #f8fafc;
+            color-scheme: light;
+        }
+        html:not([data-theme="light"]) body { background-color: #090d16; }
         #nexus-progress-bar {
             position: fixed; top: 0; left: 0; height: 3px; width: 0%;
             background: linear-gradient(90deg, #6366f1, #38bdf8, #818cf8);
@@ -51,7 +54,7 @@
     <?= vite(['resources/css/app.css', 'resources/js/app.js']) ?>
     <?= $this->yield('head') ?>
 </head>
-<body class="min-h-screen font-sans antialiased text-slate-100">
+<body class="min-h-screen font-sans antialiased text-base-content">
     <div id="nexus-progress-bar"></div>
 
     <?php
@@ -79,9 +82,9 @@
         <input id="admin-drawer-toggle" type="checkbox" class="drawer-toggle" />
 
         <!-- Main Workspace -->
-        <div class="drawer-content flex flex-col min-w-0 bg-[#090d16]">
+        <div class="drawer-content flex flex-col min-w-0 bg-base-100">
             <!-- Top Admin Bar -->
-            <header class="navbar bg-[#0d121f]/90 backdrop-blur-xl border-b border-base-content/10 sticky top-0 z-30 px-4 min-h-14">
+            <header class="navbar bg-base-200/90 backdrop-blur-xl border-b border-base-content/10 sticky top-0 z-30 px-4 min-h-14">
                 <div class="navbar-start gap-3">
                     <label for="admin-drawer-toggle" class="btn btn-ghost btn-square btn-sm lg:hidden" aria-label="Buka menu admin">
                         <i data-lucide="menu" class="w-5 h-5"></i>
@@ -176,13 +179,13 @@
         <!-- Dedicated Left Sidebar -->
         <aside class="drawer-side z-40">
             <label for="admin-drawer-toggle" aria-label="Tutup sidebar" class="drawer-overlay"></label>
-            <div class="w-60 min-h-full bg-[#0d121f] border-r border-base-content/10 flex flex-col justify-between">
+            <div class="w-60 min-h-full bg-base-200 border-r border-base-content/10 flex flex-col justify-between">
                 <div>
                     <!-- Brand -->
                     <div class="h-14 px-4 flex items-center justify-between border-b border-base-content/10">
                         <a href="<?= route('admin.dashboard') ?>" class="flex items-center gap-2.5">
                             <img src="/favicon.svg" alt="Nexus" class="w-7 h-7 rounded-lg object-contain" />
-                            <span class="font-extrabold text-base tracking-tight text-white">Nexus<span class="text-primary font-normal text-sm ml-1">Admin</span></span>
+                            <span class="font-extrabold text-base tracking-tight text-base-content">Nexus<span class="text-primary font-normal text-sm ml-1">Admin</span></span>
                         </a>
                         <span class="badge badge-primary badge-soft badge-xs font-mono">v2</span>
                     </div>

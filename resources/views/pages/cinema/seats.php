@@ -140,7 +140,7 @@ $bookingConfig = [
                                     $isSweetbox = ($seat['type'] === 'SWEETBOX');
                                     $seatClass = $isSweetbox
                                         ? 'btn-soft btn-secondary border border-secondary/60 hover:bg-secondary/35 hover:border-secondary'
-                                        : 'bg-slate-800/85 border border-slate-500/70 text-slate-100 hover:bg-primary/25 hover:border-primary hover:text-white';
+                                        : 'bg-base-300 border border-base-content/30 text-base-content hover:bg-primary/25 hover:border-primary hover:text-primary';
                                     $disabledAttr = '';
 
                                     if ($status === 'BOOKED') {
@@ -180,7 +180,7 @@ $bookingConfig = [
             <!-- Seating Legend Bar -->
             <div class="w-full flex flex-wrap items-center justify-center gap-4 sm:gap-6 pt-4 border-t border-base-content/10 text-xs">
                 <div class="flex items-center gap-2">
-                    <span class="btn btn-xs bg-slate-800/85 border border-slate-500/70 text-slate-100 rounded-t-md rounded-b-sm pointer-events-none font-mono">A1</span>
+                    <span class="btn btn-xs bg-base-300 border border-base-content/30 text-base-content rounded-t-md rounded-b-sm pointer-events-none font-mono">A1</span>
                     <span class="text-base-content/80">Tersedia</span>
                 </div>
                 <div class="flex items-center gap-2">
