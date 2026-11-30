@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Handlers;
 
+use App\Services\TicketPdfService;
 use App\Services\TicketQrCryptoService;
 use Core\Database\Connection;
 use Core\Http\Controller;
@@ -16,7 +17,7 @@ use PDO;
  *
  * Halaman simulasi Kiosk Self-Service Bioskop (bukan admin / bukan customer login).
  * Menggunakan kamera perangkat untuk memindai QR terenkripsi pada e-tiket digital,
- * memvalidasi keaslian tiket/order, mencatat status CHECKED_IN, dan mencetak tiket fisik.
+ * memvalidasi keaslian tiket/order, mencatat status CHECKED_IN, dan mencetak PDF tiket fisik.
  */
 class KioskController extends Controller
 {
@@ -24,25 +25,76 @@ class KioskController extends Controller
     {
         return $this->view('pages/kiosk/scanner', [
             'scanApiUrl' => route('api.kiosk.scan'),
+            'pdfBaseUrl' => route('kiosk.pdf'),
         ]);
     }
 
     public function scanAndClaim(Request $request): Response
     {
         $qrPayload = trim((string) $request->input('qr_payload', ''));
-        if ($qrPayload === '') {
+        $resolved = $this->resolveTicketsFromQr($qrPayload, true);
+        if (isset($resolved['error'])) {
             return Response::json([
                 'status'  => 'error',
-                'message' => 'Payload QR kosong. Arahkan QR e-tiket ke kamera.',
-            ], 422);
+                'message' => $resolved['error'],
+            ], (int) $resolved['code']);
+        }
+
+        $tickets = $resolved['tickets'];
+        $count = count($tickets);
+        $alreadyPrinted = (bool) $resolved['already_printed'];
+
+        return Response::json([
+            'status'          => 'success',
+            'already_printed' => $alreadyPrinted,
+            'message'         => $alreadyPrinted
+                ? "{$count} tiket pada order ini sudah pernah di-scan/cetak sebelumnya. Siap cetak ulang PDF."
+                : "{$count} tiket terverifikasi! Status CHECKED_IN dan siap cetak PDF ({$count} halaman).",
+            'pdf_url'         => route('kiosk.pdf') . '?qr=' . rawurlencode($qrPayload),
+            'tickets'         => $tickets,
+        ]);
+    }
+
+    /**
+     * Generate & stream PDF tiket fisik langsung dari backend (80x125mm, 1 tiket = 1 halaman).
+     */
+    public function downloadPdf(Request $request): Response
+    {
+        $qrPayload = trim((string) $request->query('qr', ''));
+        $resolved = $this->resolveTicketsFromQr($qrPayload, false);
+        if (isset($resolved['error'])) {
+            return Response::html(
+                '<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px;"><h3>Gagal Mencetak Tiket PDF</h3><p>'
+                . htmlspecialchars($resolved['error'], ENT_QUOTES, 'UTF-8')
+                . '</p></body></html>',
+                (int) $resolved['code']
+            );
+        }
+
+        $pdfBinary = (new TicketPdfService())->generateTicketsPdf($resolved['tickets']);
+        $orderNo = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($resolved['tickets'][0]['order_number'] ?? 'tiket'));
+
+        return Response::make($pdfBinary, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="Tiket-' . $orderNo . '.pdf"',
+            'Cache-Control'       => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Dekripsi QR, ambil seluruh tiket terkait, dan opsional update status menjadi CHECKED_IN.
+     *
+     * @return array{tickets?: array<int, array<string, mixed>>, already_printed?: bool, error?: string, code?: int}
+     */
+    private function resolveTicketsFromQr(string $qrPayload, bool $markCheckedIn): array
+    {
+        if ($qrPayload === '') {
+            return ['error' => 'Payload QR kosong. Arahkan QR e-tiket ke kamera.', 'code' => 422];
         }
 
         $decrypted = TicketQrCryptoService::decryptAnyPayload($qrPayload);
         if ($decrypted === null) {
-            return Response::json([
-                'status'  => 'error',
-                'message' => 'QR Code tidak valid, rusak, atau bukan e-tiket resmi Nexus Cinema.',
-            ], 422);
+            return ['error' => 'QR Code tidak valid, rusak, atau bukan e-tiket resmi Nexus Cinema.', 'code' => 422];
         }
 
         $pdo = Connection::getPdo();
@@ -85,10 +137,7 @@ class KioskController extends Controller
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             if (empty($rows)) {
-                return Response::json([
-                    'status'  => 'error',
-                    'message' => 'Order atau tiket tidak ditemukan di database sistem.',
-                ], 404);
+                return ['error' => 'Order atau tiket tidak ditemukan di database sistem.', 'code' => 404];
             }
 
             if (!TicketQrCryptoService::verifyOrderSignature(
@@ -96,10 +145,7 @@ class KioskController extends Controller
                 (string) $rows[0]['qr_token'],
                 (string) $decrypted['sig']
             )) {
-                return Response::json([
-                    'status'  => 'error',
-                    'message' => 'Signature QR Order tidak cocok atau telah dimodifikasi.',
-                ], 422);
+                return ['error' => 'Signature QR Order tidak cocok atau telah dimodifikasi.', 'code' => 422];
             }
         } else {
             $stmt = $pdo->prepare($baseSelect . " WHERE t.ticket_code = ? AND t.qr_token = ? LIMIT 1");
@@ -107,18 +153,12 @@ class KioskController extends Controller
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             if (empty($rows)) {
-                return Response::json([
-                    'status'  => 'error',
-                    'message' => 'Tiket tidak ditemukan di database sistem.',
-                ], 404);
+                return ['error' => 'Tiket tidak ditemukan di database sistem.', 'code' => 404];
             }
         }
 
         if (strtoupper((string) $rows[0]['order_status']) !== 'PAID') {
-            return Response::json([
-                'status'  => 'error',
-                'message' => 'Order untuk tiket ini belum berstatus PAID.',
-            ], 422);
+            return ['error' => 'Order untuk tiket ini belum berstatus PAID.', 'code' => 422];
         }
 
         $unclaimedIds = [];
@@ -131,7 +171,7 @@ class KioskController extends Controller
         $alreadyPrinted = empty($unclaimedIds);
         $nowStr = date('Y-m-d H:i:s');
 
-        if (!empty($unclaimedIds)) {
+        if ($markCheckedIn && !empty($unclaimedIds)) {
             $placeholders = implode(',', array_fill(0, count($unclaimedIds), '?'));
             $update = $pdo->prepare("
                 UPDATE tickets
@@ -168,15 +208,9 @@ class KioskController extends Controller
             ];
         }
 
-        $count = count($formattedTickets);
-
-        return Response::json([
-            'status'          => 'success',
-            'already_printed' => $alreadyPrinted,
-            'message'         => $alreadyPrinted
-                ? "{$count} tiket pada order ini sudah pernah di-scan/cetak sebelumnya. Menampilkan pratinjau cetak ulang."
-                : "{$count} tiket terverifikasi! Status CHECKED_IN dan siap dicetak ({$count} halaman tiket).",
+        return [
             'tickets'         => $formattedTickets,
-        ]);
+            'already_printed' => $alreadyPrinted,
+        ];
     }
 }

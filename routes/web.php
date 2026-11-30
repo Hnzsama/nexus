@@ -51,6 +51,7 @@ Router::post('/payment/webhook', [PaymentWebhookController::class, 'handle'])->n
 
 // Kiosk Simulasi Scan & Cetak Tiket Bioskop (Publik: bukan admin, bukan user)
 Router::get('/kiosk', [KioskController::class, 'index'])->name('kiosk.index');
+Router::get('/kiosk/pdf', [KioskController::class, 'downloadPdf'])->name('kiosk.pdf');
 Router::post('/api/kiosk/scan', [KioskController::class, 'scanAndClaim'])->name('api.kiosk.scan');
 
 // =========================================================================

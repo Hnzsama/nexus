@@ -49,6 +49,7 @@ class KioskScanner {
     this.rafId = null;
     this.isProcessing = false;
     this.pausedForResult = false;
+    this.currentPdfUrl = '';
 
     this.bindEvents();
   }
@@ -71,7 +72,9 @@ class KioskScanner {
     });
 
     this.btnPrint?.addEventListener('click', () => {
-      window.print();
+      if (this.currentPdfUrl) {
+        window.open(this.currentPdfUrl, '_blank', 'noopener');
+      }
     });
 
     this.btnRescan?.addEventListener('click', () => {
@@ -229,6 +232,7 @@ class KioskScanner {
       }
 
       this.playBeep();
+      this.currentPdfUrl = data.pdf_url || '';
       this.renderPrintableTickets(ticketList);
       this.setFeedback(
         data.message || 'Tiket berhasil diverifikasi.',
