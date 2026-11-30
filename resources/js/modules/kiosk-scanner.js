@@ -73,7 +73,12 @@ class KioskScanner {
 
     this.btnPrint?.addEventListener('click', () => {
       if (this.currentPdfUrl) {
-        window.open(this.currentPdfUrl, '_blank', 'noopener');
+        const a = document.createElement('a');
+        a.href = this.currentPdfUrl;
+        a.download = '';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
       }
     });
 

@@ -132,10 +132,7 @@ HTML;
     <meta charset="UTF-8">
     <style>
         @page {
-            margin: 0;
-        }
-        * {
-            box-sizing: border-box;
+            margin: 12pt 12pt 10pt 12pt;
         }
         body {
             margin: 0;
@@ -146,7 +143,8 @@ HTML;
         }
         .ticket-page {
             width: 100%;
-            padding: 14pt 13pt 12pt 13pt;
+            margin: 0;
+            padding: 0;
         }
         .header-table {
             border-bottom: 1.8pt solid #0f172a;

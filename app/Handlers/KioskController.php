@@ -76,7 +76,7 @@ class KioskController extends Controller
 
         return Response::make($pdfBinary, 200, [
             'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="Tiket-' . $orderNo . '.pdf"',
+            'Content-Disposition' => 'attachment; filename="Tiket-' . $orderNo . '.pdf"',
             'Cache-Control'       => 'no-store, no-cache, must-revalidate',
         ]);
     }
