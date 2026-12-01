@@ -8,6 +8,10 @@ Dokumen ini menjadi peta navigasi utama untuk mempelajari dan menjelaskan **seti
 
 ```text
 docs/
+├── 10-application-lifecycle.md  # Alur Utama & Lifecycle Aplikasi (Core, Bootstrap, Vite, Frontend, CLI)
+├── bootstrap/               # Application Bootloader
+│   ├── README.md
+│   └── app.md               # bootstrap/app.php
 ├── config/                  # Konfigurasi, Bootstrap, Environment, Build & Dependencies
 │   ├── README.md
 │   ├── database.md          # config/database.php
@@ -41,8 +45,9 @@ docs/
 
 ## Pintu Masuk Cepat (Berdasarkan Topik Penjelasan)
 
-1. **Konfigurasi & Cara Aplikasi Berjalan Pertama Kali**
-   - Mulai dari [docs/config/README.md](./config/README.md) -> [public-index.md](./config/public-index.md) -> [bootstrap-app.md](./config/bootstrap-app.md) -> [core/App.md](./core/App.md).
+1. **Konfigurasi, Bootstrap & Alur Aplikasi Berjalan**
+   - Baca alur utuhnya di satu tempat: [10-application-lifecycle.md](./10-application-lifecycle.md) (`public/index.php` → `bootstrap/app.php` → `Core\App` & `Router` → `ViteAsset` & `app.js` → `nexus` CLI).
+   - Mulai dari [docs/bootstrap/README.md](./bootstrap/README.md) → [docs/bootstrap/app.md](./bootstrap/app.md) & [docs/config/README.md](./config/README.md) → [public-index.md](./config/public-index.md).
    - Konfigurasi database, storage, dan env: [database.md](./config/database.md), [filesystems.md](./config/filesystems.md), [env.md](./config/env.md).
 2. **Arsitektur Custom Framework (`core/`)**
    - Mulai dari [docs/core/README.md](./core/README.md).
